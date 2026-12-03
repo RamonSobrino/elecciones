@@ -72,10 +72,19 @@ public class ServicioEnvios {
         return new ErrorDeDatos(HttpStatus.NOT_FOUND, "La mesa " + datos.mesa() + " no existe.");
     }
 
+    /** Mensaje cuando un interventor intenta cambiar un dato que ya fijó coordinación. */
+    public static final String MENSAJE_FIJADO_POR_COORDINACION =
+            "Este dato lo ha introducido coordinación y ya no se puede modificar desde la app.";
+
     private void comprobar(EnvioEntrada datos, Interventor yo, Mesa mesa) {
         // La asignación se consulta con un exists (sin cargar la colección de mesas del interventor).
         if (!yo.isCoordinacion() && !interventores.tieneAsignada(yo.getId(), mesa.getId())) {
             throw new ErrorDeDatos(HttpStatus.FORBIDDEN, "No tienes asignada la mesa " + datos.mesa() + ".");
+        }
+
+        // Un dato cuyo envío vigente es de coordinación solo lo puede cambiar coordinación (una consulta).
+        if (!yo.isCoordinacion() && envios.vigenteEsDeCoordinacion(mesa, datos.tipo()).orElse(false)) {
+            throw new ErrorDeDatos(HttpStatus.CONFLICT, MENSAJE_FIJADO_POR_COORDINACION);
         }
 
         Set<String> siglas;

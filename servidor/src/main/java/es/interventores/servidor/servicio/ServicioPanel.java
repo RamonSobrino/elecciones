@@ -274,6 +274,13 @@ public class ServicioPanel {
                     }
                     mm.put("escrutinio", esc == null ? null : escrutinio(esc, siglas));
                     mm.put("escrutinioMunicipal", escM == null ? null : escrutinio(escM, siglasMunicipales));
+                    // Tipos cuyo dato vigente lo puso coordinación (el interventor ya no puede cambiarlos).
+                    List<String> fijados = new ArrayList<>();
+                    for (TipoEnvio t : TipoEnvio.values()) {
+                        EnvioVigente v = d.get(t);
+                        if (v != null && v.porCoordinacion()) fijados.add(t.name());
+                    }
+                    mm.put("fijadosPorCoordinacion", fijados);
                     listaMesas.add(mm);
                 }
                 totalCirc.sumar(totalConcejo);
@@ -375,6 +382,7 @@ public class ServicioPanel {
         r.put("votos", votos);
         r.put("version", e.version());
         r.put("recibidoEn", e.recibidoEn());
+        r.put("porCoordinacion", e.porCoordinacion());
         return r;
     }
 }
