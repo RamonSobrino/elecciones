@@ -7,3 +7,6 @@ dist/
 .vscode/
 android/app/build/
 android/.gradle/
+
+# Entorno de prueba general (claves reales)
+despliegue/prueba/.env

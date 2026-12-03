@@ -1,0 +1,87 @@
+# Entorno de prueba general (Asturias)
+
+Despliegue con Docker Compose en un servidor Debian (Docker y compose v2) para probar la app completa con
+datos **ficticios** a escala de Asturias.
+
+**Todos los datos son de prueba:** los 78 concejos y su censo son reales, pero las mesas (una por cada 600 electores,
+unas 1.430), los colegios, los interventores y las candidaturas (PSOE, PP, Vox, IU-CXA, Foro Asturias, Podemos Asturies)
+se generan solo para la prueba. No son datos reales de ninguna elección.
+
+## Qué levanta
+
+| Servicio | Qué es | Expuesto |
+|---|---|---|
+| `postgres` | PostgreSQL 17 con volumen | No |
+| `kafka` | Kafka 4.1 (KRaft, un solo broker) con volumen | No |
+| `servidor` | API Spring Boot; al arrancar con la base vacía crea los datos de prueba (`DATOS_PRUEBA=true`) | No (solo por nginx) |
+| `web` | nginx: web de la app en `/`, API en `/api/`, descargas en `/descargas/` | **Puerto `PUERTO_WEB` (8099)** |
+| `apk` | Solo bajo demanda (perfil `apk`): compila el APK debug y lo deja en `/descargas/` | No |
+
+## Puesta en marcha
+
+```bash
+cd despliegue/prueba
+cp .env.ejemplo .env
+# Genera claves y edita .env (URL_PUBLICA, claves):
+openssl rand -base64 24      # POSTGRES_PASSWORD, CLAVE_PRUEBA, CLAVE_COORDINACION (8 caracteres o más)
+openssl rand -base64 48      # JWT_SECRETO (32 o más)
+docker compose up -d --build
+docker compose --profile apk run --rm apk     # genera el APK (tarda varios minutos la primera vez)
+```
+
+`URL_PUBLICA` es la dirección con la que los móviles llegan al servidor, sin barra final. Vale la IP de la red local por
+http (`http://192.168.1.129:8099`) o una dirección pública por https (`https://interventores.example.org`, con un proxy
+inverso que termine el TLS delante del puerto 8099). Se incrusta al compilar: si la cambias, vuelve a ejecutar
+`docker compose up -d --build` y regenera el APK.
+
+Con una URL `http://`, el APK se compila con `CAP_DEV=1` (el WebView admite llamar a un servidor http) y el manifest de
+debug ya permite tráfico en claro. En http por IP el navegador no ofrece `crypto.randomUUID`; la app usa un generador
+propio de UUID v4 (`nuevoUuid`).
+
+El servidor tarda unos 40-60 s en estar listo (crea ~1.430 interventores; el `healthcheck` lo espera).
+
+## URLs
+
+- Web de la app: `http://<servidor>:8099/` (en iPhone se usa la web; el APK es solo para Android).
+- API: `http://<servidor>:8099/api/` (por ejemplo `/api/salud`).
+- APK: `http://<servidor>:8099/descargas/interventores-prueba.apk` (hay que permitir instalar apps de orígenes desconocidos).
+
+iOS requiere macOS y Xcode, así que no se genera aquí.
+
+## Usuarios de prueba
+
+| Usuario | Clave | Rol |
+|---|---|---|
+| `i0001` ... `i1430` (uno por mesa, en el orden del CSV) | `CLAVE_PRUEBA` de `.env` | interventor de una mesa |
+| `coordinacion` | `CLAVE_COORDINACION` de `.env` | coordinación |
+
+Las mesas tienen código `33-<ine>-01-<nnn>-A` (p. ej. `33-044-01-001-A` es Oviedo). `i0001` es el interventor de la
+primera mesa del primer concejo del CSV (Allande). Los datos solo se crean si la base está vacía. Si en el servidor
+estuvieran activos a la vez `DATOS_DEMO` y `DATOS_PRUEBA`, gana la demo y no se crean los de prueba.
+
+## Simular carga
+
+Solo necesita Python 3:
+
+```bash
+python3 simular.py --url http://localhost:8099/api --clave '<CLAVE_PRUEBA>' \
+    --interventores 200 --hilos 20 --fase todo --coordinacion-clave '<CLAVE_COORDINACION>'
+```
+
+Fases: `participacion14`, `participacion18`, `escrutinio` o `todo`. Imprime los códigos HTTP y los tiempos, y con
+`--coordinacion-clave` un resumen de `GET /resultados`. Los 503 se reintentan con el mismo uuid. Repetir una fase
+envía correcciones (nuevas versiones), no duplicados.
+
+## Reiniciar desde cero
+
+```bash
+docker compose down -v      # borra también la base, Kafka y el APK; vuelve a crear los datos al arrancar
+docker compose up -d --build
+```
+
+Otros comandos: `docker compose logs -f servidor`, `docker compose ps`, `docker compose down` (conserva los datos).
+
+## Qué queda expuesto
+
+Solo el puerto `PUERTO_WEB` (nginx, sin TLS). PostgreSQL, Kafka y el servidor no publican puertos en el host.
+Es un entorno de prueba: usa claves aleatorias, no lo dejes abierto a Internet sin https y destrúyelo al terminar.

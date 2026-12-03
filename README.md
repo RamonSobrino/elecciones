@@ -10,3 +10,5 @@ el día de las elecciones autonómicas de Asturias, y la coordinación los vea e
 | `dashboard/` | Panel de coordinación (pendiente) | Angular |
 
 Documento de estructura: ver `docs/estructura.md`.
+
+Entorno de prueba general con datos de Asturias (Docker Compose, web, API y APK): ver `despliegue/prueba/README.md`.
