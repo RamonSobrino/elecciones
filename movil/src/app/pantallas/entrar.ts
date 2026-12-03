@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { ColaFotos } from '../actas/cola-fotos';
 import { ColaEnvios } from '../envios/cola-envios';
 import { ApiServidor } from '../nucleo/api-servidor';
 import { Sesion } from '../nucleo/sesion';
@@ -31,6 +32,7 @@ import { Sesion } from '../nucleo/sesion';
 export class Entrar {
   private readonly api = inject(ApiServidor);
   private readonly cola = inject(ColaEnvios);
+  private readonly fotos = inject(ColaFotos);
   private readonly router = inject(Router);
   protected readonly sesion = inject(Sesion);
 
@@ -51,6 +53,7 @@ export class Entrar {
     try {
       await this.api.entrar(this.usuario().trim(), this.clave());
       void this.cola.sesionRenovada();
+      void this.fotos.sesionRenovada();
       await this.router.navigateByUrl(this.sesion.debeCambiarPassword() ? '/cambiar-password' : '/mesa');
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'No se pudo entrar.');

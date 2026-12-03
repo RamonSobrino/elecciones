@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { Network } from '@capacitor/network';
 import { ApiServidor } from '../nucleo/api-servidor';
 import { selectorServidor } from '../nucleo/servidor-activo';
+import { ColaFotos } from '../actas/cola-fotos';
 import { ColaEnvios } from './cola-envios';
 
 const PERIODO_MS = 60_000;
@@ -12,6 +13,7 @@ const PERIODO_MS = 60_000;
 @Injectable({ providedIn: 'root' })
 export class DisparadoresCola {
   private readonly cola = inject(ColaEnvios);
+  private readonly fotos = inject(ColaFotos);
   private readonly api = inject(ApiServidor);
   /** Hay conexión según el sistema (no garantiza que el servidor responda). */
   readonly enLinea = signal(true);
@@ -25,6 +27,11 @@ export class DisparadoresCola {
       await this.cola.cargar();
     } catch (e) {
       console.error('No se pudo leer el almacén local de envíos', e);
+    }
+    try {
+      await this.fotos.cargar();
+    } catch (e) {
+      console.error('No se pudo leer el almacén local de fotos', e);
     }
     try {
       await navigator.storage?.persist?.(); // pide que el sistema no borre los datos locales
@@ -44,7 +51,7 @@ export class DisparadoresCola {
     }
     window.addEventListener('online', () => {
       this.enLinea.set(true);
-      void this.cola.procesar();
+      void this.procesarTodo();
     });
     window.addEventListener('offline', () => this.enLinea.set(false));
 
@@ -58,20 +65,25 @@ export class DisparadoresCola {
     } else {
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
-          void this.cola.procesar();
+          void this.procesarTodo();
           void this.api.refrescar();
         }
       });
     }
 
-    setInterval(() => void this.cola.procesar(), PERIODO_MS);
+    setInterval(() => void this.procesarTodo(), PERIODO_MS);
     void this.elegirYProcesar();
+  }
+
+  private procesarTodo(): Promise<void> {
+    void this.fotos.procesar();
+    return this.cola.procesar();
   }
 
   /** Antes de vaciar la cola, la app nativa elige el servidor (los envíos pendientes salen por el activo). */
   private async elegirYProcesar(): Promise<void> {
     if (Capacitor.isNativePlatform()) await selectorServidor.elegir();
-    void this.cola.procesar();
+    void this.procesarTodo();
     void this.api.refrescar();
   }
 }

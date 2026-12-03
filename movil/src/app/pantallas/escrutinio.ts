@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AVISO_COORDINACION, Candidatura, datosDeCoordinacion, estaBloqueado, ETIQUETA_TIPO, Mesa, TipoEnvio } from '../dominio/modelos';
 import { ValidadorEnvio, sumaCandidaturas } from '../dominio/validador-envio';
+import { FotoActaComponente } from '../actas/foto-acta';
 import { ColaEnvios } from '../envios/cola-envios';
 import { ApiServidor } from '../nucleo/api-servidor';
 import { Sesion } from '../nucleo/sesion';
@@ -9,7 +10,7 @@ import { parseEntero } from '../nucleo/numeros';
 
 @Component({
   selector: 'app-escrutinio',
-  imports: [RouterLink],
+  imports: [RouterLink, FotoActaComponente],
   template: `
     <a class="volver" [routerLink]="volverA()">&larr; {{ sesion.esApoderado() ? 'Mesa ' + codigo : 'Mi mesa' }}</a>
     <h1>{{ titulo }}</h1>
@@ -65,6 +66,7 @@ import { parseEntero } from '../nucleo/numeros';
         <button class="boton" (click)="confirmar()" [disabled]="guardando()">Confirmar y enviar</button>
         <button class="boton secundario" (click)="confirmando.set(false)">Volver y corregir</button>
       }
+      <app-foto-acta [mesa]="codigo" [tipo]="tipo" [enServidor]="m.actas?.[tipo] ?? 0" />
       }
     } @else {
       <p class="error">No hay datos de la mesa. Vuelve a Mi mesa y actualiza.</p>
