@@ -54,7 +54,7 @@ Errores con el formato habitual: `{"errores": ["..."]}`.
 ### Gestión (solo coordinación)
 
 `Usuario` = `{id, usuario, perfil, nombre, apellidos, dni, telefono, email, notas, activo, debeCambiarPassword,
-mesa: {codigo, concejo, colegio} | null, mesas: [{codigo, concejo, colegio}] (0 o 1, por compatibilidad), concejos: [{ine, nombre}]}`.
+mesa: {codigo, concejo, colegio, localidad} | null, mesas: [{codigo, concejo, colegio, localidad}] (0 o 1, por compatibilidad), concejos: [{ine, nombre}]}`.
 
 | Llamada | Resultado |
 |---|---|

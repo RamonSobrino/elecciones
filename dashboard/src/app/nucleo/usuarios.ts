@@ -6,6 +6,7 @@ export interface MesaDeUsuario {
   codigo: string;
   concejo: string;
   colegio: string;
+  localidad?: string | null;
 }
 
 export interface ConcejoRef {
@@ -180,7 +181,18 @@ export function resumenAsignacion(u: Pick<Usuario, 'perfil' | 'mesas' | 'concejo
     return n <= 2 ? u.concejos.map((c) => c.nombre).join(', ') : `${u.concejos[0].nombre} y ${n - 1} más`;
   }
   const m = u.mesas[0];
-  return m ? `${m.codigo} · ${m.concejo}` : 'Sin mesa';
+  return m ? `${m.colegio} · ${detalleMesa(m)}` : 'Sin mesa';
+}
+
+/** Localidad (si hay y difiere del concejo) y concejo de una mesa. */
+export function lugarMesa(m: { concejo: string; localidad?: string | null }): string {
+  const loc = m.localidad?.trim();
+  return [loc && loc.toLowerCase() !== m.concejo.trim().toLowerCase() ? loc : '', m.concejo].filter(Boolean).join(' · ');
+}
+
+/** Línea secundaria de una mesa: código, localidad y concejo. */
+export function detalleMesa(m: { codigo: string; concejo: string; localidad?: string | null }): string {
+  return `${m.codigo} · ${lugarMesa(m)}`;
 }
 
 /** Páginas (desde 1) y rango mostrado para el paginador. */

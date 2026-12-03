@@ -4,6 +4,7 @@ import {
   datosVacios,
   enlaceTelefono,
   enlaceWhatsapp,
+  detalleMesa,
   estadoUsuario,
   paginado,
   resumenAsignacion,
@@ -82,7 +83,10 @@ describe('presentación', () => {
 
   it('resume la asignación', () => {
     expect(resumenAsignacion(base)).toBe('Sin mesa');
-    expect(resumenAsignacion({ ...base, mesas: [{ codigo: 'M1', concejo: 'Aller', colegio: 'X' }] })).toBe('M1 · Aller');
+    expect(resumenAsignacion({ ...base, mesas: [{ codigo: 'M1', concejo: 'Aller', colegio: 'X' }] })).toBe('X · M1 · Aller');
+    expect(detalleMesa({ codigo: 'M1', concejo: 'Allande', localidad: 'Pola de Allande' })).toBe('M1 · Pola de Allande · Allande');
+    expect(detalleMesa({ codigo: 'M1', concejo: 'Allande', localidad: 'allande' })).toBe('M1 · Allande');
+    expect(detalleMesa({ codigo: 'M1', concejo: 'Allande', localidad: null })).toBe('M1 · Allande');
     const c = (n: string) => ({ ine: n, nombre: n });
     expect(resumenAsignacion({ ...base, perfil: 'APODERADO', concejos: [c('Aller'), c('Lena')] })).toBe('Aller, Lena');
     expect(resumenAsignacion({ ...base, perfil: 'APODERADO', concejos: [c('Aller'), c('Lena'), c('Mieres')] })).toBe('Aller y 2 más');
