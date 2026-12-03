@@ -19,4 +19,8 @@ public interface EnvioRepository extends JpaRepository<Envio, Long> {
             where e.version = (select max(e2.version) from Envio e2 where e2.mesa = e.mesa and e2.tipo = e.tipo)
             """)
     List<Envio> vigentes();
+
+    /** Identificador del último envío guardado (0 si no hay): es la versión del panel de coordinación. */
+    @Query("select coalesce(max(e.id), 0L) from Envio e")
+    long maxId();
 }

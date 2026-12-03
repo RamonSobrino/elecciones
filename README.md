@@ -7,7 +7,7 @@ el día de las elecciones autonómicas de Asturias, y la coordinación los vea e
 | --- | --- | --- |
 | `servidor/` | API central: recibe los envíos, valida y evita duplicados | Spring Boot 4 + PostgreSQL |
 | `movil/` | App del interventor, funciona sin cobertura | Angular + Capacitor (Android e iPhone) |
-| `dashboard/` | Panel de coordinación (pendiente) | Angular |
+| `dashboard/` | Panel de coordinación en directo (hemiciclo, tarjetas por circunscripción, mesas y pendientes) | Angular |
 
 Documento de estructura: ver `docs/estructura.md`.
 

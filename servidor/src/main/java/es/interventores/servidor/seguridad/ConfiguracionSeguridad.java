@@ -1,5 +1,6 @@
 package es.interventores.servidor.seguridad;
 
+import jakarta.servlet.DispatcherType;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import java.nio.charset.StandardCharsets;
 import javax.crypto.SecretKey;
@@ -30,6 +31,8 @@ public class ConfiguracionSeguridad {
             .csrf(c -> c.disable()) // API sin cookies: el token va en la cabecera
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
+                // SSE: los reenvíos ASYNC y ERROR de una petición ya autenticada no llevan credenciales.
+                .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
                 .requestMatchers("/salud").permitAll()
                 .requestMatchers("/resultados/**", "/coordinacion/**").hasAuthority(ROL_COORDINACION)

@@ -31,6 +31,7 @@ public class Envio {
     private OffsetDateTime recibidoEn;
 
     @ElementCollection(fetch = FetchType.EAGER)
+    @org.hibernate.annotations.BatchSize(size = 500)
     @CollectionTable(name = "envio_voto", joinColumns = @JoinColumn(name = "envio_id"))
     @MapKeyColumn(name = "siglas")
     @Column(name = "votos")
