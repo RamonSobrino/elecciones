@@ -1,0 +1,103 @@
+package es.interventores.servidor.servicio;
+
+import es.interventores.servidor.dominio.*;
+import java.util.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class ServicioResultados {
+    /** Barrera electoral de Asturias: 3 % de los votos válidos de la circunscripción. */
+    public static final double BARRERA = 3.0;
+
+    private final EnvioRepository envios;
+    private final MesaRepository mesas;
+    private final CandidaturaRepository candidaturas;
+    private final CircunscripcionRepository circunscripciones;
+
+    public ServicioResultados(EnvioRepository envios, MesaRepository mesas, CandidaturaRepository candidaturas,
+                              CircunscripcionRepository circunscripciones) {
+        this.envios = envios;
+        this.mesas = mesas;
+        this.candidaturas = candidaturas;
+        this.circunscripciones = circunscripciones;
+    }
+
+    public record Totales(int mesas, int mesasEscrutadas, long censoEscrutado, long votantes, long blancos,
+                          long nulos, Map<String, Long> votos, Map<String, Integer> escanos) {}
+
+    public record ResultadoMesa(String mesa, String concejo, String circunscripcion, int censo,
+                                Integer participacion14, Integer participacion18, Integer votantesEscrutinio,
+                                Integer versionEscrutinio) {}
+
+    public record Resumen(Totales asturias, Map<String, Totales> porCircunscripcion, List<ResultadoMesa> mesas) {}
+
+    private static final class Acumulador {
+        int mesas, escrutadas;
+        long censo, votantes, blancos, nulos;
+        final Map<String, Long> votos = new LinkedHashMap<>();
+
+        Totales cerrar(Map<String, Integer> escanos) {
+            return new Totales(mesas, escrutadas, censo, votantes, blancos, nulos, votos, escanos);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public Resumen calcular() {
+        Map<Long, Map<TipoEnvio, Envio>> porMesa = new HashMap<>();
+        for (Envio e : envios.vigentes()) {
+            porMesa.computeIfAbsent(e.getMesa().getId(), k -> new EnumMap<>(TipoEnvio.class)).put(e.getTipo(), e);
+        }
+        List<String> siglas = candidaturas.findAllByOrderByOrdenAscSiglasAsc().stream()
+                .map(Candidatura::getSiglas).toList();
+
+        Acumulador total = nuevo(siglas);
+        Map<String, Acumulador> porCirc = new LinkedHashMap<>();
+        List<ResultadoMesa> filas = new ArrayList<>();
+
+        for (Mesa m : mesas.findAll().stream().sorted(Comparator.comparing(Mesa::getCodigo)).toList()) {
+            String circ = m.getCircunscripcion().getNombre();
+            Acumulador ac = porCirc.computeIfAbsent(circ, k -> nuevo(siglas));
+            ac.mesas++;
+            total.mesas++;
+            Map<TipoEnvio, Envio> datos = porMesa.getOrDefault(m.getId(), Map.of());
+            Envio esc = datos.get(TipoEnvio.ESCRUTINIO);
+            if (esc != null) {
+                for (Acumulador a : List.of(ac, total)) {
+                    a.escrutadas++;
+                    a.censo += m.getCenso();
+                    a.votantes += esc.getVotantes();
+                    a.blancos += esc.getVotosBlancos();
+                    a.nulos += esc.getVotosNulos();
+                    esc.getVotosCandidaturas().forEach((s, v) -> a.votos.merge(s, (long) v, Long::sum));
+                }
+            }
+            filas.add(new ResultadoMesa(m.getCodigo(), m.getConcejo(), circ, m.getCenso(),
+                    votantes(datos.get(TipoEnvio.PARTICIPACION_14)), votantes(datos.get(TipoEnvio.PARTICIPACION_18)),
+                    votantes(esc), esc == null ? null : esc.getVersion()));
+        }
+
+        Map<String, Totales> circs = new LinkedHashMap<>();
+        Map<String, Integer> escanosTotales = new TreeMap<>();
+        siglas.forEach(s -> escanosTotales.put(s, 0));
+        for (Circunscripcion c : circunscripciones.findAll()) {
+            Acumulador ac = porCirc.getOrDefault(c.getNombre(), nuevo(siglas));
+            Map<String, Integer> votosInt = new LinkedHashMap<>();
+            ac.votos.forEach((s, v) -> votosInt.put(s, Math.toIntExact(v)));
+            Map<String, Integer> escanos = Dhondt.repartir(votosInt, Math.toIntExact(ac.blancos), c.getEscanos(), BARRERA);
+            escanos.forEach((s, n) -> escanosTotales.merge(s, n, Integer::sum));
+            circs.put(c.getNombre(), ac.cerrar(escanos));
+        }
+        return new Resumen(total.cerrar(escanosTotales), circs, filas);
+    }
+
+    private static Acumulador nuevo(List<String> siglas) {
+        Acumulador a = new Acumulador();
+        siglas.forEach(s -> a.votos.put(s, 0L));
+        return a;
+    }
+
+    private static Integer votantes(Envio e) {
+        return e == null ? null : e.getVotantes();
+    }
+}

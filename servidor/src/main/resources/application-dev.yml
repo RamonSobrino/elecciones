@@ -1,0 +1,10 @@
+# Perfil de desarrollo: base de datos en memoria y datos de ejemplo.
+# Arrancar con:  mvn spring-boot:run -Dspring-boot.run.profiles=dev
+spring:
+  datasource:
+    url: jdbc:h2:mem:elecciones;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+interventores:
+  jwt-secreto: clave-solo-para-desarrollo-no-usar-en-produccion
+  datos-demo: true

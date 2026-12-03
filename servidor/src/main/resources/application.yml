@@ -1,0 +1,18 @@
+# Configuración de producción: PostgreSQL. Los valores vienen de variables de entorno.
+spring:
+  application.name: interventores-servidor
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/elecciones}
+    username: ${DATABASE_USER:elecciones}
+    password: ${DATABASE_PASSWORD:}
+  jpa:
+    hibernate.ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+interventores:
+  # Clave para firmar los tokens. Mínimo 32 caracteres. Obligatoria en producción.
+  jwt-secreto: ${JWT_SECRETO:}
+  # El token dura toda la jornada electoral.
+  jwt-horas: ${JWT_HORAS:20}

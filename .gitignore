@@ -1,0 +1,9 @@
+target/
+node_modules/
+dist/
+.angular/
+*.db
+.idea/
+.vscode/
+android/app/build/
+android/.gradle/

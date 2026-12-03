@@ -1,0 +1,61 @@
+package es.interventores.servidor.demo;
+
+import es.interventores.servidor.dominio.*;
+import es.interventores.servidor.seguridad.PropiedadesInterventores;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** Crea datos de ejemplo al arrancar, solo con interventores.datos-demo=true y la base vacía. */
+@Component
+public class DatosDemo implements ApplicationRunner {
+    private final PropiedadesInterventores props;
+    private final CircunscripcionRepository circunscripciones;
+    private final MesaRepository mesas;
+    private final CandidaturaRepository candidaturas;
+    private final InterventorRepository interventores;
+    private final PasswordEncoder encoder;
+    private final TransactionTemplate tx;
+
+    public DatosDemo(PropiedadesInterventores props, CircunscripcionRepository circunscripciones, MesaRepository mesas,
+                     CandidaturaRepository candidaturas, InterventorRepository interventores,
+                     PasswordEncoder encoder, TransactionTemplate tx) {
+        this.props = props;
+        this.circunscripciones = circunscripciones;
+        this.mesas = mesas;
+        this.candidaturas = candidaturas;
+        this.interventores = interventores;
+        this.encoder = encoder;
+        this.tx = tx;
+    }
+
+    @Override
+    public void run(ApplicationArguments args) {
+        if (!props.datosDemo()) return;
+        tx.executeWithoutResult(s -> {
+            if (circunscripciones.count() > 0 || interventores.count() > 0) return;
+            Circunscripcion central = circunscripciones.save(new Circunscripcion("Central", 34));
+            Circunscripcion occidental = circunscripciones.save(new Circunscripcion("Occidental", 6));
+            circunscripciones.save(new Circunscripcion("Oriental", 5));
+
+            Mesa m1 = mesas.save(new Mesa("33-044-01-001-A", "Oviedo", central, "Colegio de ejemplo de Oviedo", 500));
+            Mesa m2 = mesas.save(new Mesa("33-024-02-003-B", "Gijón", central, "Colegio de ejemplo de Gijón", 480));
+            mesas.save(new Mesa("33-076-01-001-A", "Valdés", occidental, "Colegio de ejemplo de Valdés", 300));
+
+            candidaturas.save(new Candidatura("PARTIDO-A", "Partido A (ficticio)", 1));
+            candidaturas.save(new Candidatura("PARTIDO-B", "Partido B (ficticio)", 2));
+            candidaturas.save(new Candidatura("PARTIDO-C", "Partido C (ficticio)", 3));
+
+            interventores.save(new Interventor("coordinacion", "Coordinación", "600000000",
+                    encoder.encode("cambiar-esto"), true));
+            Interventor ana = new Interventor("ana", "Ana", "600000001", encoder.encode("clave-ana"), false);
+            ana.getMesas().add(m1);
+            interventores.save(ana);
+            Interventor luis = new Interventor("luis", "Luis", "600000002", encoder.encode("clave-luis"), false);
+            luis.getMesas().add(m2);
+            interventores.save(luis);
+        });
+    }
+}
