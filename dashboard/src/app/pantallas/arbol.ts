@@ -15,6 +15,8 @@ import {
 import { colorCandidatura } from '../nucleo/colores';
 import { fijadoPorCoordinacion } from '../nucleo/edicion';
 import { EdicionServicio } from '../nucleo/edicion.servicio';
+import { ActasServicio } from '../nucleo/actas.servicio';
+import { numActas, textoIndicador, totalActas } from '../nucleo/actas';
 
 /** ¿La mesa coincide con el texto buscado (ya normalizado)? Por código, local o localidad. */
 function coincideMesa(m: Mesa, q: string): boolean {
@@ -30,6 +32,12 @@ interface FilaMesa {
   fijados: boolean[];
   fijadoEsc: boolean;
   fijadoMun: boolean;
+  actasEsc: number;
+  actasMun: number;
+  actasTotal: number;
+  actasTituloEsc: string;
+  actasTituloMun: string;
+  concejo: string;
   escrutinio: string | null;
   municipal: string | null;
   votos: string[];
@@ -129,6 +137,7 @@ interface FilaConcejo {
                           <td class="codigo">
                             {{ m.codigo }}
                             <button type="button" class="boton mini" (click)="editar(m.codigo)" [attr.aria-label]="'Editar datos de la mesa ' + m.codigo">Editar datos</button>
+                            <button type="button" class="boton mini" (click)="verActas(m, $event)" [disabled]="m.actasTotal === 0" [attr.aria-label]="m.actasTotal ? 'Ver las ' + m.actasTotal + ' fotos de actas de la mesa ' + m.codigo : 'La mesa ' + m.codigo + ' no tiene fotos de actas'">Actas</button>
                           </td>
                           <td class="local">
                             {{ m.colegio }}
@@ -146,11 +155,17 @@ interface FilaConcejo {
                             <span class="chip" [class.si]="m.escrutinio !== null" [class.fijado]="m.fijadoEsc">
                               @if (m.fijadoEsc) { <ng-container *ngTemplateOutlet="candado" /> }{{ m.escrutinio ?? '—' }}
                             </span>
+                            @if (m.actasEsc > 0) {
+                              <button type="button" class="indicador-acta" (click)="verActas(m, $event)" [attr.title]="m.actasTituloEsc" [attr.aria-label]="m.actasTituloEsc + '. Abrir'"><span aria-hidden="true">📷 {{ m.actasEsc }}</span></button>
+                            }
                           </td>
                           <td>
                             <span class="chip" [class.si]="m.municipal !== null" [class.fijado]="m.fijadoMun">
                               @if (m.fijadoMun) { <ng-container *ngTemplateOutlet="candado" /> }{{ m.municipal ?? '—' }}
                             </span>
+                            @if (m.actasMun > 0) {
+                              <button type="button" class="indicador-acta" (click)="verActas(m, $event)" [attr.title]="m.actasTituloMun" [attr.aria-label]="m.actasTituloMun + '. Abrir'"><span aria-hidden="true">📷 {{ m.actasMun }}</span></button>
+                            }
                           </td>
                           @for (v of m.votos; track $index) {
                             <td class="num">{{ v }}</td>
@@ -182,6 +197,7 @@ export class Arbol {
   readonly candidaturas = input.required<Candidatura[]>();
 
   private readonly edicion = inject(EdicionServicio);
+  private readonly actas = inject(ActasServicio);
   protected readonly horas = HORAS;
   protected readonly busqueda = signal('');
   protected readonly filtro = signal<TipoPendiente | ''>('');
@@ -227,6 +243,11 @@ export class Arbol {
     this.edicion.abrir(codigo);
   }
 
+  protected verActas(m: FilaMesa, ev: Event): void {
+    this.actas.abrir({ codigo: m.codigo, concejo: m.concejo, colegio: m.colegio, localidad: m.localidad || null });
+    ev.stopPropagation();
+  }
+
   protected alternar(clave: string): void {
     this.abiertos.update((s) => {
       const nuevo = new Set(s);
@@ -268,11 +289,11 @@ export class Arbol {
       colorLider: lider ? colorCandidatura(lider.siglas) : 'transparent',
       pendientes,
       abierto,
-      mesas: mesas ? mesas.map((m) => this.filaMesa(m, siglas)) : null,
+      mesas: mesas ? mesas.map((m) => this.filaMesa(m, siglas, co.nombre)) : null,
     };
   }
 
-  private filaMesa(m: Mesa, siglas: string[]): FilaMesa {
+  private filaMesa(m: Mesa, siglas: string[], concejo: string): FilaMesa {
     const votos = m.escrutinio?.votos ?? {};
     return {
       codigo: m.codigo,
@@ -286,6 +307,12 @@ export class Arbol {
       fijados: HORAS.map((h) => fijadoPorCoordinacion(m, `PARTICIPACION_${h}`)),
       fijadoEsc: fijadoPorCoordinacion(m, 'ESCRUTINIO'),
       fijadoMun: fijadoPorCoordinacion(m, 'ESCRUTINIO_MUNICIPAL'),
+      actasEsc: numActas(m.actas, 'ESCRUTINIO'),
+      actasMun: numActas(m.actas, 'ESCRUTINIO_MUNICIPAL'),
+      actasTotal: totalActas(m.actas),
+      actasTituloEsc: textoIndicador(numActas(m.actas, 'ESCRUTINIO'), 'ESCRUTINIO'),
+      actasTituloMun: textoIndicador(numActas(m.actas, 'ESCRUTINIO_MUNICIPAL'), 'ESCRUTINIO_MUNICIPAL'),
+      concejo,
       escrutinio: m.escrutinio ? formatoNumero(m.escrutinio.votantes) : null,
       municipal: m.escrutinioMunicipal ? formatoNumero(m.escrutinioMunicipal.votantes) : null,
       votos: siglas.map((s) => (m.escrutinio ? formatoNumero(votos[s] ?? 0) : '')),
