@@ -4,13 +4,14 @@ import { AVISO_COORDINACION, datosDeCoordinacion, estaBloqueado, Envio, ETIQUETA
 import { ValidadorEnvio } from '../dominio/validador-envio';
 import { ColaEnvios } from '../envios/cola-envios';
 import { ApiServidor } from '../nucleo/api-servidor';
+import { Sesion } from '../nucleo/sesion';
 import { parseEntero } from '../nucleo/numeros';
 
 @Component({
   selector: 'app-participacion',
   imports: [RouterLink],
   template: `
-    <a class="volver" routerLink="/mesa">&larr; Mi mesa</a>
+    <a class="volver" [routerLink]="volverA()">&larr; {{ sesion.esApoderado() ? 'Mesa ' + codigo : 'Mi mesa' }}</a>
     <h1>{{ titulo() }}</h1>
     @if (mesa(); as m) {
       <p>Mesa {{ m.codigo }} · Censo {{ m.censo }}</p>
@@ -64,12 +65,18 @@ export class Participacion {
   private readonly cola = inject(ColaEnvios);
   private readonly validador = new ValidadorEnvio();
 
-  private readonly codigo = this.ruta.snapshot.paramMap.get('codigo') ?? '';
+  protected readonly sesion = inject(Sesion);
+  protected readonly codigo = this.ruta.snapshot.paramMap.get('codigo') ?? '';
   protected readonly horas = HORAS_PARTICIPACION;
   protected readonly hora = signal<number>(this.horaInicial());
   protected readonly tipo = computed<TipoEnvio>(() => tipoDeHora(this.hora()) ?? 'PARTICIPACION_14');
   protected readonly titulo = computed(() => ETIQUETA_TIPO[this.tipo()]);
   private readonly api = inject(ApiServidor);
+
+  protected volverA(): string[] {
+    return this.sesion.esApoderado() ? ['/mesa', this.codigo] : ['/mesa'];
+  }
+
   protected readonly mesa = computed<Mesa | undefined>(() => this.api.mesas()?.mesas.find((m) => m.codigo === this.codigo));
   protected readonly avisoCoordinacion = AVISO_COORDINACION;
   /** Coordinación ya fijó la participación de la hora elegida: solo lectura y sin reenvío. */

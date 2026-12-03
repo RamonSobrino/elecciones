@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { MisMesas } from '../dominio/modelos';
+import { MisMesas, Perfil } from '../dominio/modelos';
 import { urlServidor } from './configuracion';
 import { Sesion } from './sesion';
 
@@ -38,12 +38,41 @@ export class ApiServidor {
   async entrar(usuario: string, password: string): Promise<void> {
     try {
       const r = await firstValueFrom(
-        this.http.post<{ token: string; nombre: string }>(`${urlServidor()}/auth/login`, { usuario, password }),
+        this.http.post<{ token: string; nombre: string; perfil?: Perfil; debeCambiarPassword?: boolean }>(
+          `${urlServidor()}/auth/login`,
+          { usuario, password },
+        ),
       );
-      this.sesion.iniciar(r.token, r.nombre);
+      // Datos de otra sesión (otro perfil) no deben verse al entrar.
+      this.mesas.set(null);
+      try {
+        localStorage.removeItem(CLAVE_MESAS);
+      } catch {
+        /* nada */
+      }
+      this.sesion.iniciar(r.token, r.nombre, r.perfil ?? 'INTERVENTOR', r.debeCambiarPassword === true, password);
     } catch (e) {
       throw this.traducir(e);
     }
+  }
+
+  /** Cambia la clave del usuario (obligatorio tras recibir una temporal). */
+  async cambiarPassword(actual: string, nueva: string): Promise<void> {
+    try {
+      await firstValueFrom(
+        this.http.post<void>(
+          `${urlServidor()}/auth/cambiar-password`,
+          { actual, nueva },
+          { headers: { Authorization: `Bearer ${this.sesion.token()}` } },
+        ),
+      );
+    } catch (e) {
+      if (e instanceof HttpErrorResponse && (e.status === 401 || e.status === 403)) {
+        throw new ErrorApi('La clave actual no es correcta.', e.status);
+      }
+      throw this.traducir(e);
+    }
+    this.sesion.passwordCambiada();
   }
 
   /** Mesas del interventor. Guarda la última respuesta para poder usarla sin red. */

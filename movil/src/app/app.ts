@@ -16,9 +16,13 @@ import { Sesion } from './nucleo/sesion';
       <div class="aviso aviso-error" role="alert">Tu sesión ha caducado. Vuelve a entrar; tus envíos pendientes se conservan.</div>
     }
     <main><router-outlet /></main>
-    @if (sesion.activa()) {
+    @if (sesion.activa() && !sesion.debeCambiarPassword()) {
       <nav class="barra">
-        <a routerLink="/mesa" routerLinkActive="activo">Mi mesa</a>
+        @if (sesion.esApoderado()) {
+          <a routerLink="/concejos" routerLinkActive="activo">Concejos</a>
+        } @else {
+          <a routerLink="/mesa" routerLinkActive="activo">Mi mesa</a>
+        }
         <a routerLink="/enviados" routerLinkActive="activo">
           Enviados
           @if (cola.pendientes().length) {

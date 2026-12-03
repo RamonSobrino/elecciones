@@ -8,7 +8,7 @@ import { Sesion } from '../nucleo/sesion';
   selector: 'app-entrar',
   template: `
     <h1>Interventores</h1>
-    <p class="suave">Entra con tu usuario para enviar los datos de tu mesa.</p>
+    <p class="suave">Entra con tu usuario para enviar los datos de tu mesa o de tu concejo.</p>
     <form (submit)="entrar($event)">
       <label for="usuario">Usuario</label>
       <input id="usuario" name="usuario" autocomplete="username" autocapitalize="none" [value]="usuario()"
@@ -47,7 +47,7 @@ export class Entrar {
     try {
       await this.api.entrar(this.usuario().trim(), this.clave());
       void this.cola.sesionRenovada();
-      await this.router.navigateByUrl('/mesa');
+      await this.router.navigateByUrl(this.sesion.debeCambiarPassword() ? '/cambiar-password' : '/mesa');
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'No se pudo entrar.');
     } finally {

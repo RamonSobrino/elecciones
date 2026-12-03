@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { AVISO_COORDINACION, estaBloqueado, ETIQUETA_TIPO, Envio, horaDeTipo, horaSugerida, Mesa, TIPOS, TIPOS_PARTICIPACION, TipoEnvio } from '../dominio/modelos';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AVISO_COORDINACION, ETIQUETA_PERFIL, estaBloqueado, ETIQUETA_TIPO, Envio, horaDeTipo, horaSugerida, Mesa, TIPOS, TIPOS_PARTICIPACION, TipoEnvio } from '../dominio/modelos';
 import { ColaEnvios } from '../envios/cola-envios';
 import { ApiServidor } from '../nucleo/api-servidor';
 import { Sesion } from '../nucleo/sesion';
@@ -9,13 +9,16 @@ import { Sesion } from '../nucleo/sesion';
   selector: 'app-mi-mesa',
   imports: [RouterLink],
   template: `
-    <h1>Mi mesa</h1>
-    <p class="suave">Hola, {{ sesion.nombre() }}.</p>
+    @if (codigoElegido) {
+      <a class="volver" [routerLink]="volverA()">&larr; {{ concejoVolver() || 'Concejos' }}</a>
+    }
+    <h1>{{ codigoElegido ? 'Mesa ' + codigoElegido : 'Mi mesa' }}</h1>
+    <p class="suave">Hola, {{ sesion.nombre() }} · {{ perfilEtiqueta() }}.</p>
     @if (aviso()) {
       <p class="aviso-local" role="status">{{ aviso() }}</p>
     }
     @if (datos(); as d) {
-      @for (m of d.mesas; track m.codigo) {
+      @for (m of mesas(); track m.codigo) {
         <section class="tarjeta">
           <h2>Mesa {{ m.codigo }}</h2>
           <p><strong>{{ m.colegio }}</strong></p>
@@ -48,7 +51,7 @@ import { Sesion } from '../nucleo/sesion';
           }
         </section>
       } @empty {
-        <p>No tienes ninguna mesa asignada.</p>
+        <p>{{ codigoElegido ? 'Esta mesa no está en tus datos. Actualiza.' : 'No tienes ninguna mesa asignada.' }}</p>
       }
     } @else if (!cargando()) {
       <p class="error">No hay datos de tu mesa guardados. Conéctate a internet para cargarlos.</p>
@@ -64,12 +67,20 @@ export class MiMesa {
   private readonly api = inject(ApiServidor);
   private readonly cola = inject(ColaEnvios);
   private readonly router = inject(Router);
+  private readonly activada = inject(ActivatedRoute);
   protected readonly sesion = inject(Sesion);
 
   protected readonly tipos = TIPOS;
   protected readonly etiqueta = ETIQUETA_TIPO;
   protected readonly avisoCoordinacion = AVISO_COORDINACION;
   protected readonly datos = this.api.mesas;
+  /** Mesa concreta (apoderado); sin ella, todas las del usuario (interventor). */
+  protected readonly codigoElegido = this.activada.snapshot.paramMap.get('codigo') ?? '';
+  protected readonly mesas = computed<Mesa[]>(() => {
+    const todas = this.datos()?.mesas ?? [];
+    return this.codigoElegido ? todas.filter((m) => m.codigo === this.codigoElegido) : todas;
+  });
+  protected readonly perfilEtiqueta = computed(() => ETIQUETA_PERFIL[this.sesion.perfil()]);
   protected readonly cargando = signal(false);
   protected readonly aviso = signal('');
   protected readonly avisoSalir = signal('');
@@ -83,6 +94,15 @@ export class MiMesa {
 
   constructor() {
     void this.cargar();
+  }
+
+  protected volverA(): string[] {
+    const ine = this.datos()?.concejos?.find((c) => c.nombre === this.mesas()[0]?.concejo)?.ine;
+    return ine ? ['/concejos', ine] : ['/concejos'];
+  }
+
+  protected concejoVolver(): string {
+    return this.mesas()[0]?.concejo ?? '';
   }
 
   protected estado(mesa: string, tipo: TipoEnvio): { clase: string; texto: string; motivos: string[] } {
