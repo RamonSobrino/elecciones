@@ -62,6 +62,12 @@ export class CambiarPassword {
       await this.api.cambiarPassword(this.actual(), this.nueva());
       await this.router.navigateByUrl('/mesa');
     } catch (e) {
+      if ((e as { estado?: number }).estado === -2) {
+        this.sesion.cerrar();
+        this.sesion.avisoEntrada.set((e as Error).message);
+        await this.router.navigateByUrl('/entrar');
+        return;
+      }
       this.error.set(e instanceof Error ? e.message : 'No se pudo cambiar la clave.');
     } finally {
       this.trabajando.set(false);

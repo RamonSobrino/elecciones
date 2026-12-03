@@ -36,27 +36,34 @@ export class ApiServidor {
   }
 
   async entrar(usuario: string, password: string): Promise<void> {
+    const r = await this.login(usuario, password);
+    // Datos de otra sesión (otro perfil) no deben verse al entrar.
+    this.mesas.set(null);
     try {
-      const r = await firstValueFrom(
+      localStorage.removeItem(CLAVE_MESAS);
+    } catch {
+      /* nada */
+    }
+    this.sesion.iniciar(r.token, r.nombre, r.perfil ?? 'INTERVENTOR', r.debeCambiarPassword === true, password, usuario);
+  }
+
+  private async login(usuario: string, password: string) {
+    try {
+      return await firstValueFrom(
         this.http.post<{ token: string; nombre: string; perfil?: Perfil; debeCambiarPassword?: boolean }>(
           `${urlServidor()}/auth/login`,
           { usuario, password },
         ),
       );
-      // Datos de otra sesión (otro perfil) no deben verse al entrar.
-      this.mesas.set(null);
-      try {
-        localStorage.removeItem(CLAVE_MESAS);
-      } catch {
-        /* nada */
-      }
-      this.sesion.iniciar(r.token, r.nombre, r.perfil ?? 'INTERVENTOR', r.debeCambiarPassword === true, password);
     } catch (e) {
       throw this.traducir(e);
     }
   }
 
-  /** Cambia la clave del usuario (obligatorio tras recibir una temporal). */
+  /**
+   * Cambia la clave (obligatorio tras recibir una temporal). El token anterior queda restringido,
+   * así que se vuelve a entrar con la clave nueva. Si eso falla, se lanza un error con estado -2.
+   */
   async cambiarPassword(actual: string, nueva: string): Promise<void> {
     try {
       await firstValueFrom(
@@ -72,7 +79,14 @@ export class ApiServidor {
       }
       throw this.traducir(e);
     }
-    this.sesion.passwordCambiada();
+    const usuario = this.sesion.usuarioEntrada();
+    try {
+      if (!usuario) throw new Error('sin usuario');
+      const r = await this.login(usuario, nueva);
+      this.sesion.iniciar(r.token, r.nombre, r.perfil ?? 'INTERVENTOR', false, nueva, usuario);
+    } catch {
+      throw new ErrorApi('Clave cambiada, pero no se pudo entrar de nuevo. Entra con tu clave nueva.', -2);
+    }
   }
 
   /** Mesas del interventor. Guarda la última respuesta para poder usarla sin red. */
@@ -90,7 +104,9 @@ export class ApiServidor {
       this.mesas.set(r);
       return r;
     } catch (e) {
-      throw this.traducir(e);
+      const err = this.traducir(e);
+      if (err.estado === 403 && /cambiar la contraseña/i.test(err.message)) this.sesion.exigirCambio();
+      throw err;
     }
   }
 

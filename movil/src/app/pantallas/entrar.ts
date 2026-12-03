@@ -16,6 +16,9 @@ import { Sesion } from '../nucleo/sesion';
       <label for="clave">Clave</label>
       <input id="clave" name="clave" type="password" autocomplete="current-password" [value]="clave()"
              (input)="clave.set($any($event.target).value)" />
+      @if (sesion.avisoEntrada()) {
+        <p class="aviso-local" role="status">{{ sesion.avisoEntrada() }}</p>
+      }
       @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
       }
@@ -43,6 +46,7 @@ export class Entrar {
   protected async entrar(ev: Event): Promise<void> {
     ev.preventDefault();
     this.error.set('');
+    this.sesion.avisoEntrada.set('');
     this.trabajando.set(true);
     try {
       await this.api.entrar(this.usuario().trim(), this.clave());

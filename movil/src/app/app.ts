@@ -49,6 +49,10 @@ export class App {
     effect(() => {
       if (this.cola.rechazos() > 0) void this.api.refrescar();
     });
+    // El servidor exige cambiar la clave: se lleva a esa pantalla.
+    effect(() => {
+      if (this.sesion.activa() && this.sesion.debeCambiarPassword()) void this.router.navigateByUrl('/cambiar-password');
+    });
     effect(() => {
       if (this.sesion.caducada()) void this.router.navigateByUrl('/entrar');
     });

@@ -82,7 +82,7 @@ describe('Cambio de contraseña obligatorio', () => {
     preparar();
     const sesion = TestBed.inject(Sesion);
     const http = TestBed.inject(HttpTestingController);
-    sesion.iniciar('tok', 'Ana', 'INTERVENTOR', true, 'temporal1');
+    sesion.iniciar('tok', 'Ana', 'INTERVENTOR', true, 'temporal1', 'ana');
     const f = TestBed.createComponent(CambiarPassword);
     f.detectChanges();
     const el: HTMLElement = f.nativeElement;
@@ -104,9 +104,12 @@ describe('Cambio de contraseña obligatorio', () => {
     expect(req.request.body).toEqual({ actual: 'temporal1', nueva: 'nuevaClave1' });
     expect(req.request.headers.get('Authorization')).toBe('Bearer tok');
     req.flush(null, { status: 204, statusText: 'No Content' });
+    const login = await vi.waitFor(() => http.expectOne((r) => r.url.endsWith('/auth/login')));
+    expect(login.request.body).toEqual({ usuario: 'ana', password: 'nuevaClave1' });
+    login.flush({ token: 'tok2', nombre: 'Ana', perfil: 'INTERVENTOR', debeCambiarPassword: false });
     await p;
     expect(sesion.debeCambiarPassword()).toBe(false);
-    expect(sesion.claveActual()).toBe('');
+    expect(sesion.token()).toBe('tok2');
   });
 
   it('pide la clave actual si la app se reinició y muestra el error del servidor', async () => {
@@ -126,6 +129,53 @@ describe('Cambio de contraseña obligatorio', () => {
     await p;
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('La clave actual no es correcta.');
+    expect(sesion.debeCambiarPassword()).toBe(true);
+  });
+});
+
+describe('Errores del cambio de contraseña', () => {
+  async function intentar(status: number, body: any) {
+    preparar();
+    const sesion = TestBed.inject(Sesion);
+    const http = TestBed.inject(HttpTestingController);
+    sesion.iniciar('tok', 'Ana', 'INTERVENTOR', true, 'temporal1', 'ana');
+    const f = TestBed.createComponent(CambiarPassword);
+    f.detectChanges();
+    const c = f.componentInstance as any;
+    c.nueva.set('nuevaClave1');
+    c.repetida.set('nuevaClave1');
+    const p = c.guardar(new Event('submit'));
+    http.expectOne((r) => r.url.endsWith('/auth/cambiar-password')).flush(body, { status, statusText: 'x' });
+    return { f, p, sesion, http };
+  }
+
+  it('422 muestra el texto del servidor', async () => {
+    const { f, p, sesion } = await intentar(422, { errores: ['La clave actual no es correcta.', 'Otra'] });
+    await p;
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('La clave actual no es correcta. Otra');
+    expect(sesion.debeCambiarPassword()).toBe(true);
+  });
+
+  it('si falla volver a entrar tras el 204 se va al login con aviso', async () => {
+    const { p, sesion, http } = await intentar(204, null);
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const login = await vi.waitFor(() => http.expectOne((r) => r.url.endsWith('/auth/login')));
+    login.flush({}, { status: 500, statusText: 'err' });
+    await p;
+    expect(sesion.activa()).toBe(false);
+    expect(sesion.avisoEntrada()).toContain('Entra con tu clave nueva');
+  });
+
+  it('un 403 «Debes cambiar la contraseña» en otra llamada lleva a cambiar-password', async () => {
+    const api = preparar();
+    (api.misMesas as any).mockRestore?.();
+    const sesion = TestBed.inject(Sesion);
+    const http = TestBed.inject(HttpTestingController);
+    sesion.iniciar('tok', 'Ana', 'INTERVENTOR', false);
+    const p = api.misMesas().catch(() => undefined);
+    http.expectOne((r) => r.url.endsWith('/mis-mesas')).flush({ errores: ['Debes cambiar la contraseña'] }, { status: 403, statusText: 'Forbidden' });
+    await p;
     expect(sesion.debeCambiarPassword()).toBe(true);
   });
 });
