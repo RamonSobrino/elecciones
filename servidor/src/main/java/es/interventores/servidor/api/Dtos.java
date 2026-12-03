@@ -36,5 +36,12 @@ public final class Dtos {
     public record EnvioSalida(UUID uuidCliente, String mesa, TipoEnvio tipo, int version,
                               OffsetDateTime recibidoEn, boolean duplicado) {}
 
+    /** Respuesta 202 de POST /envios: el envío está en la cola y aún no guardado. */
+    public record EnvioAceptado(UUID uuidCliente, String estado) {}
+
+    /** Respuesta de GET /envios/{uuid}/estado. */
+    public record EstadoSalida(UUID uuidCliente, String estado, String motivo, Integer version,
+                               OffsetDateTime actualizadoEn) {}
+
     public record Errores(List<String> errores) {}
 }

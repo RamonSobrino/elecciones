@@ -1,0 +1,39 @@
+# Configuración de Kafka (importada desde application.yml). Los valores vienen de variables de entorno.
+spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    # Para un Kafka gestionado con SASL/SSL (p. ej. KAFKA_SECURITY_PROTOCOL=SASL_SSL, KAFKA_SASL_MECHANISM=PLAIN)
+    properties:
+      security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+      sasl.mechanism: ${KAFKA_SASL_MECHANISM:GSSAPI}
+      sasl.jaas.config: ${KAFKA_SASL_JAAS:}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+        max.block.ms: 10000
+    consumer:
+      enable-auto-commit: false
+      isolation-level: read_committed
+      max-poll-records: 50
+      auto-offset-reset: earliest
+    listener:
+      ack-mode: manual
+
+interventores:
+  kafka:
+    replicas: ${KAFKA_REPLICAS:3}
+    # Reintentos de errores temporales: espera inicial (ms), multiplicador e intentos totales.
+    # Con los valores por defecto: 30 s, 2 min y 8 min.
+    intentos: 4
+    espera-ms: 30000
+    multiplicador: 4
+
+---
+# En desarrollo y pruebas, un solo broker.
+spring.config.activate.on-profile: dev
+interventores:
+  kafka:
+    replicas: 1

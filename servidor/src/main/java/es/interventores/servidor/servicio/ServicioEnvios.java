@@ -44,13 +44,37 @@ public class ServicioEnvios {
         });
     }
 
+    /**
+     * Validaciones síncronas de la API de ingesta, antes de publicar en Kafka: mesa existente (404),
+     * asignada (403) y datos coherentes (422). No guarda nada ni bloquea la mesa.
+     */
+    @Transactional(readOnly = true)
+    public void comprobar(EnvioEntrada datos, Interventor yoDesconectado) {
+        Interventor yo = interventores.findById(yoDesconectado.getId()).orElseThrow();
+        Mesa mesa = mesas.findByCodigo(datos.mesa()).orElseThrow(() -> mesaInexistente(datos));
+        comprobar(datos, yo, mesa);
+    }
+
     /** Valida y guarda como versión nueva. Lanza DataIntegrityViolation si choca con otro envío simultáneo. */
     @Transactional
     public Resultado guardar(EnvioEntrada datos, Interventor yoDesconectado) {
         // Se vuelve a cargar dentro de la transacción para poder leer sus mesas (carga perezosa).
         Interventor yo = interventores.findById(yoDesconectado.getId()).orElseThrow();
-        Mesa mesa = mesas.findByCodigoParaActualizar(datos.mesa())
-                .orElseThrow(() -> new ErrorDeDatos(HttpStatus.NOT_FOUND, "La mesa " + datos.mesa() + " no existe."));
+        Mesa mesa = mesas.findByCodigoParaActualizar(datos.mesa()).orElseThrow(() -> mesaInexistente(datos));
+        comprobar(datos, yo, mesa);
+
+        int version = envios.ultimaVersion(mesa, datos.tipo()) + 1;
+        Envio envio = new Envio(datos.uuidCliente(), mesa, yo, datos.tipo(), version, datos.votantes(),
+                datos.votosBlancos(), datos.votosNulos(), datos.votosCandidaturas(), datos.observaciones(),
+                datos.creadoEnMovil(), OffsetDateTime.now());
+        return new Resultado(envios.saveAndFlush(envio), false);
+    }
+
+    private static ErrorDeDatos mesaInexistente(EnvioEntrada datos) {
+        return new ErrorDeDatos(HttpStatus.NOT_FOUND, "La mesa " + datos.mesa() + " no existe.");
+    }
+
+    private void comprobar(EnvioEntrada datos, Interventor yo, Mesa mesa) {
         boolean asignada = yo.getMesas().stream().anyMatch(m -> m.getId().equals(mesa.getId()));
         if (!asignada && !yo.isCoordinacion()) {
             throw new ErrorDeDatos(HttpStatus.FORBIDDEN, "No tienes asignada la mesa " + datos.mesa() + ".");
@@ -59,11 +83,5 @@ public class ServicioEnvios {
         Set<String> siglas = candidaturas.findAll().stream().map(Candidatura::getSiglas).collect(Collectors.toSet());
         List<String> errores = validador.validar(datos, mesa.getCenso(), siglas);
         if (!errores.isEmpty()) throw new ErrorDeDatos(HttpStatus.UNPROCESSABLE_CONTENT, errores);
-
-        int version = envios.ultimaVersion(mesa, datos.tipo()) + 1;
-        Envio envio = new Envio(datos.uuidCliente(), mesa, yo, datos.tipo(), version, datos.votantes(),
-                datos.votosBlancos(), datos.votosNulos(), datos.votosCandidaturas(), datos.observaciones(),
-                datos.creadoEnMovil(), OffsetDateTime.now());
-        return new Resultado(envios.saveAndFlush(envio), false);
     }
 }

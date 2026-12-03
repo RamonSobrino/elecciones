@@ -4,35 +4,20 @@ import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import com.jayway.jsonpath.JsonPath;
 import java.util.UUID;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("dev")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-class ApiIntegracionTest {
+class ApiIntegracionTest extends BaseApiTest {
     static final String MESA1 = "33-044-01-001-A";
     static final String MESA2 = "33-024-02-003-B";
-
-    @Autowired MockMvc mvc;
-
-    String login(String usuario, String clave) throws Exception {
-        String cuerpo = mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"usuario\":\"%s\",\"password\":\"%s\"}".formatted(usuario, clave)))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.<String>read(cuerpo, "$.token");
-    }
 
     static String escrutinio(UUID uuid, String mesa, int a, int b, int c, int blancos, int nulos, int votantes) {
         return """
@@ -92,18 +77,22 @@ class ApiIntegracionTest {
         UUID uuid = UUID.randomUUID();
         String cuerpo = escrutinio(uuid, MESA1, 250, 150, 50, 10, 5, 465);
         mvc.perform(post("/envios").header("Authorization", ana).contentType(MediaType.APPLICATION_JSON).content(cuerpo))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.version").value(1))
-                .andExpect(jsonPath("$.duplicado").value(false));
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.uuidCliente").value(uuid.toString()))
+                .andExpect(jsonPath("$.estado").value("ACEPTADO"));
+        String estado = esperarEstado(ana, uuid, "GUARDADO");
+        assertEquals(1, JsonPath.<Integer>read(estado, "$.version"));
+        // Reintento con el mismo uuid cuando ya está guardado: como antes, 200 con duplicado=true.
         mvc.perform(post("/envios").header("Authorization", ana).contentType(MediaType.APPLICATION_JSON).content(cuerpo))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.version").value(1))
                 .andExpect(jsonPath("$.duplicado").value(true));
         // Corrección: otro uuid, misma mesa y tipo
+        UUID correccion = UUID.randomUUID();
         mvc.perform(post("/envios").header("Authorization", ana).contentType(MediaType.APPLICATION_JSON)
-                        .content(escrutinio(UUID.randomUUID(), MESA1, 260, 150, 50, 10, 5, 475)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.version").value(2));
+                        .content(escrutinio(correccion, MESA1, 260, 150, 50, 10, 5, 475)))
+                .andExpect(status().isAccepted());
+        assertEquals(2, JsonPath.<Integer>read(esperarEstado(ana, correccion, "GUARDADO"), "$.version"));
     }
 
     @Test @Order(7)
@@ -139,7 +128,8 @@ class ApiIntegracionTest {
         UUID uuid = UUID.randomUUID();
         mvc.perform(post("/envios").header("Authorization", luis).contentType(MediaType.APPLICATION_JSON)
                         .content(escrutinio(uuid, MESA2, 250, 150, 50, 10, 5, 465)))
-                .andExpect(status().isCreated());
+                .andExpect(status().isAccepted());
+        esperarEstado(luis, uuid, "GUARDADO");
         mvc.perform(post("/envios").header("Authorization", luis).contentType(MediaType.APPLICATION_JSON)
                         .content(participacion(uuid, MESA2, "PARTICIPACION_14", 100)))
                 .andExpect(status().isConflict());
@@ -171,10 +161,13 @@ class ApiIntegracionTest {
                 .andExpect(jsonPath("$[?(@.codigo=='" + MESA1 + "')]", hasSize(1)))
                 .andReturn().getResponse().getContentAsString();
         int total = JsonPath.<java.util.List<Object>>read(antes, "$").size();
-        mvc.perform(post("/envios").header("Authorization", login("ana", "clave-ana"))
+        String ana = login("ana", "clave-ana");
+        UUID uuid18 = UUID.randomUUID();
+        mvc.perform(post("/envios").header("Authorization", ana)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(participacion(UUID.randomUUID(), MESA1, "PARTICIPACION_18", 300)))
-                .andExpect(status().isCreated());
+                        .content(participacion(uuid18, MESA1, "PARTICIPACION_18", 300)))
+                .andExpect(status().isAccepted());
+        esperarEstado(ana, uuid18, "GUARDADO");
         mvc.perform(get("/coordinacion/mesas-pendientes").param("tipo", "PARTICIPACION_18")
                         .header("Authorization", coord))
                 .andExpect(jsonPath("$", hasSize(total - 1)))
