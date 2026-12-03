@@ -45,9 +45,9 @@ public class ServicioResultados {
 
     @Transactional(readOnly = true)
     public Resumen calcular() {
-        Map<Long, Map<TipoEnvio, Envio>> porMesa = new HashMap<>();
-        for (Envio e : envios.vigentes()) {
-            porMesa.computeIfAbsent(e.getMesa().getId(), k -> new EnumMap<>(TipoEnvio.class)).put(e.getTipo(), e);
+        Map<Long, Map<TipoEnvio, EnvioVigente>> porMesa = new HashMap<>();
+        for (EnvioVigente e : envios.vigentesCompletos()) {
+            porMesa.computeIfAbsent(e.mesaId(), k -> new EnumMap<>(TipoEnvio.class)).put(e.tipo(), e);
         }
         List<String> siglas = candidaturas.autonomicas().stream()
                 .map(Candidatura::getSiglas).toList();
@@ -56,27 +56,27 @@ public class ServicioResultados {
         Map<String, Acumulador> porCirc = new LinkedHashMap<>();
         List<ResultadoMesa> filas = new ArrayList<>();
 
-        for (Mesa m : mesas.findAll().stream().sorted(Comparator.comparing(Mesa::getCodigo)).toList()) {
+        for (Mesa m : mesas.todasConCircunscripcion().stream().sorted(Comparator.comparing(Mesa::getCodigo)).toList()) {
             String circ = m.getCircunscripcion().getNombre();
             Acumulador ac = porCirc.computeIfAbsent(circ, k -> nuevo(siglas));
             ac.mesas++;
             total.mesas++;
-            Map<TipoEnvio, Envio> datos = porMesa.getOrDefault(m.getId(), Map.of());
-            Envio esc = datos.get(TipoEnvio.ESCRUTINIO);
+            Map<TipoEnvio, EnvioVigente> datos = porMesa.getOrDefault(m.getId(), Map.of());
+            EnvioVigente esc = datos.get(TipoEnvio.ESCRUTINIO);
             if (esc != null) {
                 for (Acumulador a : List.of(ac, total)) {
                     a.escrutadas++;
                     a.censo += m.getCenso();
-                    a.votantes += esc.getVotantes();
-                    a.blancos += esc.getVotosBlancos();
-                    a.nulos += esc.getVotosNulos();
-                    esc.getVotosCandidaturas().forEach((s, v) -> a.votos.merge(s, (long) v, Long::sum));
+                    a.votantes += esc.votantes();
+                    a.blancos += nz(esc.votosBlancos());
+                    a.nulos += nz(esc.votosNulos());
+                    esc.votos().forEach((s, v) -> a.votos.merge(s, (long) v, Long::sum));
                 }
             }
             filas.add(new ResultadoMesa(m.getCodigo(), m.getConcejo(), circ, m.getCenso(),
                     votantes(datos.get(TipoEnvio.PARTICIPACION_12)), votantes(datos.get(TipoEnvio.PARTICIPACION_14)),
                     votantes(datos.get(TipoEnvio.PARTICIPACION_16)), votantes(datos.get(TipoEnvio.PARTICIPACION_18)),
-                    votantes(esc), esc == null ? null : esc.getVersion(),
+                    votantes(esc), esc == null ? null : esc.version(),
                     votantes(datos.get(TipoEnvio.ESCRUTINIO_MUNICIPAL))));
         }
 
@@ -100,7 +100,11 @@ public class ServicioResultados {
         return a;
     }
 
-    private static Integer votantes(Envio e) {
-        return e == null ? null : e.getVotantes();
+    private static Integer votantes(EnvioVigente e) {
+        return e == null ? null : e.votantes();
+    }
+
+    private static int nz(Integer n) {
+        return n == null ? 0 : n;
     }
 }

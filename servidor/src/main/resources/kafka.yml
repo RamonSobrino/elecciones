@@ -25,6 +25,11 @@ spring:
 interventores:
   kafka:
     replicas: ${KAFKA_REPLICAS:3}
+    # Hilos consumidores de envios.entrada por instancia. Cada partición la lee un solo hilo (clave = mesa, así
+    # el orden por mesa se mantiene), por eso instancias x concurrencia no debe pasar de las particiones (6).
+    concurrencia: ${KAFKA_CONCURRENCIA:6}
+    # Hilos de los consumidores de los topics de reintento (poco tráfico).
+    concurrencia-reintentos: 1
     # Reintentos de errores temporales: espera inicial (ms), multiplicador e intentos totales.
     # Con los valores por defecto: 30 s, 2 min y 8 min.
     intentos: 4

@@ -121,8 +121,10 @@ Con la cabecera `Authorization` (el navegador usa `fetch` con stream, no `EventS
 `event: version` / `data: {"version": N}` al conectar y cada vez que cambia (como mucho una vez por segundo),
 y un comentario `: ping` cada 20 s. El cliente vuelve a pedir `/coordinacion/panel` al recibir una versión nueva.
 
-El servidor detecta cambios mirando `max(envio.id)` cada segundo, así funciona igual con varias instancias.
-El panel calculado se guarda en memoria por versión.
+El panel se calcula en segundo plano (como mucho cada `interventores.panel.intervalo-ms`, 2000 por defecto, y solo si
+cambió `max(envio.id)`) y las peticiones reciben el último calculado. El servidor anuncia la versión del panel ya
+calculado, así que un cliente nunca pide un panel más viejo que la versión anunciada. Funciona igual con varias
+instancias (cada una calcula el suyo). Ver `docs/rendimiento.md`.
 
 ### Ya existente
 

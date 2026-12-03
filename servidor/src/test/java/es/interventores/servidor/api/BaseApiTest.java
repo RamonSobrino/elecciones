@@ -23,7 +23,9 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest(properties = {
         "interventores.kafka.espera-ms=100",
         "interventores.kafka.multiplicador=2",
-        "interventores.kafka.intentos=3"})
+        "interventores.kafka.intentos=3",
+        // Panel síncrono (sin intervalo): las pruebas leen el panel justo después de guardar.
+        "interventores.panel.intervalo-ms=0"})
 @AutoConfigureMockMvc
 @ActiveProfiles("dev")
 @EmbeddedKafka(partitions = 1, bootstrapServersProperty = "spring.kafka.bootstrap-servers")

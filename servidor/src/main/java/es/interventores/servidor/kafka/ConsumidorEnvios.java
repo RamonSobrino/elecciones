@@ -51,9 +51,13 @@ public class ConsumidorEnvios {
                     multiplierString = "${interventores.kafka.multiplicador:4}"),
             exclude = ErrorPermanente.class,
             numPartitions = "3",
+            // Los topics de reintento tienen poco tráfico: un hilo por topic basta.
+            concurrency = "${interventores.kafka.concurrencia-reintentos:1}",
             replicationFactor = "${interventores.kafka.replicas:1}",
             autoStartDltHandler = "false")
-    @KafkaListener(topics = Temas.ENTRADA, groupId = "guardado-envios")
+    // Un hilo por partición (clave = mesa): los envíos de una mesa se siguen guardando en orden.
+    @KafkaListener(topics = Temas.ENTRADA, groupId = "guardado-envios",
+            concurrency = "${interventores.kafka.concurrencia:6}")
     public void procesar(ConsumerRecord<String, String> registro, Acknowledgment ack) {
         EnvioEnCola mensaje;
         try {

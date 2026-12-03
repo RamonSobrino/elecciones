@@ -1,5 +1,6 @@
 package es.interventores.servidor.demo;
 
+import es.interventores.servidor.servicio.CacheCandidaturas;
 import es.interventores.servidor.dominio.*;
 import java.util.List;
 import es.interventores.servidor.seguridad.PropiedadesInterventores;
@@ -25,10 +26,11 @@ public class DatosDemo implements ApplicationRunner {
     private final InterventorRepository interventores;
     private final PasswordEncoder encoder;
     private final TransactionTemplate tx;
+    private final CacheCandidaturas cacheCandidaturas;
 
     public DatosDemo(PropiedadesInterventores props, CircunscripcionRepository circunscripciones, MesaRepository mesas,
                      ConcejoRepository concejos, CandidaturaRepository candidaturas, InterventorRepository interventores,
-                     PasswordEncoder encoder, TransactionTemplate tx) {
+                     PasswordEncoder encoder, TransactionTemplate tx, CacheCandidaturas cacheCandidaturas) {
         this.props = props;
         this.circunscripciones = circunscripciones;
         this.mesas = mesas;
@@ -37,6 +39,7 @@ public class DatosDemo implements ApplicationRunner {
         this.interventores = interventores;
         this.encoder = encoder;
         this.tx = tx;
+        this.cacheCandidaturas = cacheCandidaturas;
     }
 
     @Override
@@ -76,5 +79,6 @@ public class DatosDemo implements ApplicationRunner {
             luis.getMesas().add(m2);
             interventores.save(luis);
         });
+        cacheCandidaturas.invalidar();
     }
 }
