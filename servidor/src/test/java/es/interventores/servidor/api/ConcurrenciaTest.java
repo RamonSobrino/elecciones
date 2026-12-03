@@ -8,21 +8,13 @@ import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("dev")
-class ConcurrenciaTest {
+class ConcurrenciaTest extends BaseApiTest {
     // Esta mesa (Valdés) solo la usan estas pruebas; envía coordinación, que puede enviar a cualquier mesa.
     static final String MESA = "33-076-01-001-A";
 
-    @Autowired MockMvc mvc;
     @Autowired EnvioRepository envios;
     @Autowired MesaRepository mesas;
     @Autowired org.springframework.transaction.support.TransactionTemplate tx;
@@ -62,16 +54,20 @@ class ConcurrenciaTest {
         String token = token();
         UUID uuid = UUID.randomUUID();
         List<Integer> estados = lanzar(20, i -> () -> enviar(token, uuid, "PARTICIPACION_18", 77));
-        assertTrue(estados.stream().allMatch(s -> s == 201 || s == 200), "Estados: " + estados);
-        assertEquals(1, estados.stream().filter(s -> s == 201).count(), "Estados: " + estados);
+        // 202 si aún no estaba guardado; 200 (duplicado) si otro hilo ya lo había guardado.
+        assertTrue(estados.stream().allMatch(s -> s == 202 || s == 200), "Estados: " + estados);
+        esperarEstado(token, uuid, "GUARDADO");
+        // Aunque se publicaran varios mensajes con el mismo uuid, el consumidor es idempotente.
         assertEquals(1, envios.findAll().stream().filter(e -> e.getUuidCliente().equals(uuid)).count());
     }
 
     @Test
     void diezHilosConUuidDistintosDanVersionesSinHuecos() throws Exception {
         String token = token();
-        List<Integer> estados = lanzar(10, i -> () -> enviar(token, UUID.randomUUID(), "PARTICIPACION_14", 10 + i));
-        assertTrue(estados.stream().allMatch(s -> s == 201), "Estados: " + estados);
+        List<UUID> uuids = java.util.stream.IntStream.range(0, 10).mapToObj(i -> UUID.randomUUID()).toList();
+        List<Integer> estados = lanzar(10, i -> () -> enviar(token, uuids.get(i), "PARTICIPACION_14", 10 + i));
+        assertTrue(estados.stream().allMatch(s -> s == 202), "Estados: " + estados);
+        for (UUID uuid : uuids) esperarEstado(token, uuid, "GUARDADO");
         List<Integer> versiones = tx.execute(st -> envios.findAll().stream()
                 .filter(e -> e.getMesa().getCodigo().equals(MESA) && e.getTipo() == TipoEnvio.PARTICIPACION_14)
                 .map(Envio::getVersion).sorted().toList());

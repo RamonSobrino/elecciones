@@ -4,13 +4,19 @@ API central de la app con la que los interventores de un partido envían los dat
 (elecciones autonómicas de Asturias): participación a las 14:00 y a las 18:00 y escrutinio final.
 Coordinación consulta los resultados, el reparto de escaños (D'Hondt con barrera del 3 %) y las mesas pendientes.
 
-Tecnología: Spring Boot 4.1.3, Java 21, Maven, JPA + Flyway, PostgreSQL en producción y H2 en desarrollo y pruebas.
+Tecnología: Spring Boot 4.1.3, Java 21, Maven, JPA + Flyway, Kafka, PostgreSQL en producción y H2 en desarrollo y pruebas.
 
 ## Arrancar en desarrollo
 
 ```bash
+docker compose up -d kafka        # broker Kafka en localhost:9092 (KRaft, sin ZooKeeper)
 mvn spring-boot:run -Dspring-boot.run.profiles=dev
 ```
+
+`docker-compose.yml` también levanta PostgreSQL 17 (`docker compose up -d postgres`, base `elecciones`, usuario y clave
+`elecciones`) para probar sin H2: arranca sin el perfil `dev` con `DATABASE_URL=jdbc:postgresql://localhost:5432/elecciones`,
+`DATABASE_USER=elecciones`, `DATABASE_PASSWORD=elecciones`, `KAFKA_REPLICAS=1` y `JWT_SECRETO` (32 caracteres o más).
+El perfil `dev` sigue usando H2, pero necesita el broker Kafka. Las pruebas (`mvn test`) usan Kafka embebido y no necesitan Docker.
 
 El perfil `dev` usa H2 en memoria y crea datos de ejemplo (`interventores.datos-demo=true`) si la base está vacía:
 
@@ -34,6 +40,11 @@ Pruebas: `mvn test`.
 | `DATABASE_PASSWORD` | Clave de la base de datos |
 | `JWT_SECRETO` | Clave para firmar los tokens, de al menos 32 caracteres (obligatoria) |
 | `JWT_HORAS` | Duración del token en horas (por defecto 20) |
+| `KAFKA_BOOTSTRAP` | Brokers de Kafka (por defecto `localhost:9092`) |
+| `KAFKA_REPLICAS` | Factor de réplica de los topics (3 por defecto; 1 en el perfil `dev`) |
+| `KAFKA_SECURITY_PROTOCOL` | Opcional: `PLAINTEXT` (por defecto), `SSL`, `SASL_SSL`... |
+| `KAFKA_SASL_MECHANISM` | Opcional: `PLAIN`, `SCRAM-SHA-512`... |
+| `KAFKA_SASL_JAAS` | Opcional: cadena JAAS con usuario y clave del Kafka gestionado |
 
 El esquema lo crea Flyway al arrancar. En producción no se crean datos de ejemplo.
 
@@ -47,9 +58,14 @@ Los errores devuelven `{"errores": ["mensaje en español", ...]}`.
 | `GET /salud` | público | Devuelve `{"estado":"ok"}` |
 | `POST /auth/login` | público | Devuelve el token, el nombre y si es coordinación. 401 si los datos son incorrectos |
 | `GET /mis-mesas` | interventor | Sus mesas (por código) y la lista de candidaturas |
-| `POST /envios` | interventor | Envía participación o escrutinio. 201 si es nuevo, 200 con `duplicado=true` si ya estaba |
+| `POST /envios` | interventor | Envía participación o escrutinio. **202** `{"uuidCliente","estado":"ACEPTADO"}` si se acepta y se guardará enseguida; 200 con `duplicado=true` si ya estaba guardado |
+| `GET /envios/{uuid}/estado` | su interventor o coordinación | `{uuidCliente, estado, motivo, version, actualizadoEn}`. Estados: `ACEPTADO`, `GUARDADO`, `RECHAZADO`. 404 si no existe, 403 si es de otro interventor |
 | `GET /resultados` | coordinación | Totales de Asturias y por circunscripción, escaños y datos por mesa |
 | `GET /coordinacion/mesas-pendientes?tipo=...` | coordinación | Mesas sin ningún envío del tipo indicado, con sus interventores |
+
+**Para la app móvil:** tratar 200 y 202 como "entregado" y dejar de reintentar. Después puede consultar
+`GET /envios/{uuid}/estado` hasta ver `GUARDADO` (con su versión) o `RECHAZADO` (con el motivo). Un 503 significa que el servidor
+no pudo aceptar el envío (Kafka no confirmó a tiempo): hay que reintentar con el mismo `uuidCliente`.
 
 Ejemplos:
 
@@ -84,7 +100,8 @@ curl -H "Authorization: Bearer $TOKEN_C" "localhost:8080/coordinacion/mesas-pend
 
 Códigos de respuesta: 400 JSON o campos mal formados, 401 sin token o clave incorrecta, 403 mesa no asignada
 (coordinación puede enviar a cualquier mesa), 404 mesa inexistente, 409 identificador ya usado para otros datos,
-422 datos incoherentes, 503 servidor ocupado.
+422 datos incoherentes, 503 servidor ocupado. Todas estas comprobaciones, salvo el 409 de un uuid
+que aún no se guardó, se hacen antes de aceptar el envío (la respuesta 4xx es síncrona).
 
 - Los votantes no pueden superar el censo de la mesa.
 - Participación: solo lleva el número de votantes (sin blancos, nulos ni votos de candidaturas).
@@ -94,7 +111,7 @@ Códigos de respuesta: 400 JSON o campos mal formados, 401 sin token o clave inc
 
 ## Duplicados y correcciones
 
-- El móvil genera un `uuidCliente` por cada envío y lo repite en los reintentos. Si el servidor ya lo tiene,
+- El móvil genera un `uuidCliente` por cada envío y lo repite en los reintentos. Si el servidor ya lo tiene guardado,
   responde 200 con `duplicado=true` y la misma versión, sin guardar nada nuevo. Si ese uuid se usó con otra mesa,
   tipo o interventor, responde 409.
 - Una corrección es un envío con un uuid nuevo para la misma mesa y tipo: se guarda como versión 2, 3, etc.
@@ -107,3 +124,47 @@ Códigos de respuesta: 400 JSON o campos mal formados, 401 sin token o clave inc
 
 Los escaños de cada circunscripción se reparten por D'Hondt entre las candidaturas con al menos el 3 % de los votos
 válidos (candidaturas + blancos) de la circunscripción, usando los escrutinios vigentes de las mesas ya escrutadas.
+
+## Kafka
+
+Flujo: móvil --HTTP--> API de ingesta --publica--> `envios.entrada` --> consumidor --> PostgreSQL. El consumidor publica en
+`envios.procesados` y, si un envío no se puede guardar nunca, en `envios.rechazados`. El móvil nunca habla con Kafka.
+
+| Topic | Particiones | Clave | Contenido |
+|---|---|---|---|
+| `envios.entrada` | 6 | código de mesa | `{"interventorId", "envio": {...datos del envío...}}` |
+| `envios.procesados` | 3 | código de mesa | `{mesa, tipo, version, uuidCliente}` de cada envío guardado |
+| `envios.rechazados` | 1 | código de mesa | Cola de mensajes muertos: el mensaje original y, en cabeceras, el motivo |
+
+La clave es la mesa, así que los envíos de una misma mesa van a la misma partición y se guardan en orden.
+Los topics se crean al arrancar (`NewTopic`); el factor de réplica es `KAFKA_REPLICAS`.
+
+**API de ingesta (`POST /envios`).** Si el uuid ya está en la tabla `envio`, responde como siempre (200 duplicado o 409).
+Si no, valida de forma síncrona (404 mesa inexistente, 403 mesa no asignada, 422 datos incoherentes, 400 formato),
+anota el envío como `ACEPTADO` en `envio_estado`, lo publica y espera la confirmación del broker (máximo 10 s). Si Kafka no
+confirma, responde 503 y borra la fila `ACEPTADO` que acababa de crear (se anota antes de publicar para que el consumidor
+nunca llegue antes que la fila). Si el uuid ya estaba `ACEPTADO` y no guardado (reintento del móvil), **se vuelve a
+publicar**: así se recupera un envío cuya publicación se perdió, y el consumidor es idempotente.
+
+**Idempotencia en tres capas:**
+1. API: un uuid ya guardado devuelve 200 sin publicar; `envio_estado` evita filas repetidas por uuid.
+2. Consumidor: `RecepcionEnvios`/`ServicioEnvios` buscan el uuid antes de guardar, así que un mensaje repetido no crea otra versión.
+3. Base de datos: restricciones únicas de `uuid_cliente` y de `mesa + tipo + versión`.
+
+**Consumidor** (grupo `guardado-envios`): offsets confirmados a mano, solo después de guardar (sin auto-commit; lectura
+`read_committed`, 50 registros por lectura). Tras guardar anota `GUARDADO` con la versión y publica en `envios.procesados`.
+
+**Reintentos y cola de rechazados.**
+- Errores temporales (base de datos caída, 503 de `RecepcionEnvios`, Kafka sin confirmar): `@RetryableTopic` los reenvía a topics de
+  reintento (`envios.entrada-retry-*`) con espera creciente. Por defecto 4 intentos en total, con esperas de 30 s, 2 min y 8 min
+  (`interventores.kafka.intentos`, `espera-ms` y `multiplicador` en `kafka.yml`). Si se agotan, el mensaje va a `envios.rechazados`.
+- Errores permanentes (mesa inexistente o no asignada, 409, 422, JSON ilegible): van directos a `envios.rechazados`, sin reintentos.
+- Un oyente de `envios.rechazados` anota el estado `RECHAZADO` con el motivo (si el mensaje tiene un uuid legible).
+- `@RetryableTopic` crea también `envios.entrada-dlt`, que queda sin uso: el último salto se redirige a `envios.rechazados`.
+
+Un envío rechazado por agotar los reintentos se puede volver a intentar: el móvil reenvía con el mismo uuid y vuelve a `ACEPTADO`.
+
+**Despliegue recomendado:** en producción, un Kafka gestionado con 3 brokers y `KAFKA_REPLICAS=3` (los topics se crean con
+`min.insync.replicas=2`, y el productor usa `acks=all` e idempotencia). Para SASL/SSL, usar `KAFKA_SECURITY_PROTOCOL`,
+`KAFKA_SASL_MECHANISM` y `KAFKA_SASL_JAAS`. Se pueden ejecutar varias instancias del servidor: comparten el grupo
+`guardado-envios` y Kafka reparte entre ellas las 6 particiones.

@@ -2,12 +2,15 @@ package es.interventores.servidor.api;
 
 import es.interventores.servidor.api.Dtos.*;
 import es.interventores.servidor.dominio.*;
+import es.interventores.servidor.kafka.PublicadorEnvios;
 import es.interventores.servidor.seguridad.InterventorActual;
 import es.interventores.servidor.seguridad.ServicioTokens;
 import es.interventores.servidor.servicio.*;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,18 +26,22 @@ public class Controladores {
     private final ServicioTokens tokens;
     private final InterventorActual actual;
     private final ServicioConsultas consultas;
-    private final RecepcionEnvios recepcion;
+    private final ServicioEnvios envios;
+    private final ServicioEstados estados;
+    private final PublicadorEnvios publicador;
     private final ServicioResultados resultados;
 
     public Controladores(InterventorRepository interventores, PasswordEncoder passwordEncoder, ServicioTokens tokens,
-                         InterventorActual actual, ServicioConsultas consultas, RecepcionEnvios recepcion,
-                         ServicioResultados resultados) {
+                         InterventorActual actual, ServicioConsultas consultas, ServicioEnvios envios,
+                         ServicioEstados estados, PublicadorEnvios publicador, ServicioResultados resultados) {
         this.interventores = interventores;
         this.passwordEncoder = passwordEncoder;
         this.tokens = tokens;
         this.actual = actual;
         this.consultas = consultas;
-        this.recepcion = recepcion;
+        this.envios = envios;
+        this.estados = estados;
+        this.publicador = publicador;
         this.resultados = resultados;
     }
 
@@ -57,14 +64,42 @@ public class Controladores {
         return consultas.misMesas(actual.de(token).getId());
     }
 
+    /**
+     * API de ingesta. Si el envío ya está guardado responde como siempre (200 o 409). Si no, lo valida,
+     * lo anota como ACEPTADO, lo publica en Kafka y responde 202; lo guarda el consumidor.
+     * Un reintento de un envío aún no guardado se vuelve a publicar: el consumidor es idempotente.
+     */
     @PostMapping("/envios")
-    public ResponseEntity<EnvioSalida> enviar(@Valid @RequestBody EnvioEntrada datos, @AuthenticationPrincipal Jwt token) {
+    public ResponseEntity<?> enviar(@Valid @RequestBody EnvioEntrada datos, @AuthenticationPrincipal Jwt token) {
         Interventor yo = actual.de(token);
-        ServicioEnvios.Resultado r = recepcion.recibir(datos, yo);
-        Envio e = r.envio();
-        EnvioSalida salida = new EnvioSalida(e.getUuidCliente(), datos.mesa(), e.getTipo(), e.getVersion(),
-                e.getRecibidoEn(), r.duplicado());
-        return ResponseEntity.status(r.duplicado() ? HttpStatus.OK : HttpStatus.CREATED).body(salida);
+        Optional<ServicioEnvios.Resultado> guardado = envios.yaRecibido(datos, yo);
+        if (guardado.isPresent()) {
+            Envio e = guardado.get().envio();
+            return ResponseEntity.ok(new EnvioSalida(e.getUuidCliente(), datos.mesa(), e.getTipo(), e.getVersion(),
+                    e.getRecibidoEn(), true));
+        }
+        envios.comprobar(datos, yo);
+        // Se anota antes de publicar para que el consumidor nunca llegue antes que la fila ACEPTADO.
+        boolean nuevo = estados.registrarAceptado(datos, yo.getId());
+        try {
+            publicador.publicarEntrada(datos, yo.getId());
+        } catch (PublicadorEnvios.ErrorKafka e) {
+            if (nuevo) estados.olvidar(datos.uuidCliente());
+            throw new ErrorDeDatos(HttpStatus.SERVICE_UNAVAILABLE, "Servidor ocupado, se reintentará");
+        }
+        return ResponseEntity.accepted().body(new EnvioAceptado(datos.uuidCliente(), EnvioEstado.Estado.ACEPTADO.name()));
+    }
+
+    /** Estado de un envío: solo su interventor o coordinación. */
+    @GetMapping("/envios/{uuid}/estado")
+    public EstadoSalida estado(@PathVariable UUID uuid, @AuthenticationPrincipal Jwt token) {
+        Interventor yo = actual.de(token);
+        EnvioEstado e = estados.buscar(uuid)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe un envío con ese identificador."));
+        if (!e.getInterventorId().equals(yo.getId()) && !yo.isCoordinacion()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ese envío es de otro interventor.");
+        }
+        return new EstadoSalida(e.getUuidCliente(), e.getEstado().name(), e.getMotivo(), e.getVersion(), e.getActualizadoEn());
     }
 
     @GetMapping("/resultados")
