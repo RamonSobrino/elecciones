@@ -275,3 +275,50 @@ td.codigo { white-space: nowrap; }
 
 .autonomico { margin-top: 14px; border-top: 1px solid var(--borde, #d8dce2); padding-top: 8px; }
 .autonomico summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+
+/* Edición de datos por coordinación */
+.boton.mini { padding: 2px 8px; font-size: 0.78rem; border-radius: 6px; }
+td.codigo .boton.mini { display: block; margin-top: 3px; font-family: system-ui, sans-serif; }
+.chip.fijado { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--acento) 55%, transparent); }
+.candado { white-space: nowrap; margin-right: 4px; cursor: help; }
+.candado-texto { font-size: 0.65rem; margin-left: 2px; text-transform: uppercase; letter-spacing: 0.03em; }
+.leyenda-candado { margin: 10px 0 0; font-size: 0.85rem; }
+.accion-mesa { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+@media (min-width: 701px) { .pendientes li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } .accion-mesa { grid-column: auto; align-items: center; } }
+
+.telon { position: fixed; inset: 0; background: rgb(8 12 18 / 0.55); z-index: 40; }
+.dialogo {
+  position: fixed; z-index: 41; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto;
+  background: var(--superficie); color: var(--texto); border: 1px solid var(--borde); border-radius: 12px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
+}
+.dialogo-cabecera { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding: 16px 18px 8px; position: sticky; top: 0; background: var(--superficie); border-bottom: 1px solid var(--borde); z-index: 1; }
+.dialogo-cabecera h2 { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+.dialogo-sub { margin: 2px 0 6px; font-size: 0.85rem; overflow-wrap: anywhere; }
+.dialogo .cerrar { padding: 4px 10px; flex: none; }
+.dialogo-cuerpo { display: grid; gap: 14px; padding: 16px 18px 18px; }
+.dialogo .campo { display: grid; gap: 4px; min-width: 0; }
+.dialogo .campo > span { font-weight: 600; font-size: 0.9rem; }
+.dialogo .campo input, .dialogo .campo select, .dialogo .campo textarea { width: 100%; min-width: 0; font: inherit; color: var(--texto); background: var(--superficie); border: 1px solid var(--borde); border-radius: 8px; padding: 8px 10px; }
+.dialogo .campo input { font-variant-numeric: tabular-nums; text-align: right; }
+.dialogo .campo.invalido input { border-color: var(--error); box-shadow: 0 0 0 1px var(--error); }
+.dialogo .campo small { font-weight: 400; }
+.dialogo .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 14px; }
+.candidaturas-campos { border: 1px solid var(--borde); border-radius: 10px; padding: 10px 12px 12px; margin: 0; min-width: 0; }
+.candidaturas-campos legend { font-weight: 600; font-size: 0.9rem; padding: 0 6px; }
+.suma { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--chip-no); font-variant-numeric: tabular-nums; }
+.suma.bien { background: var(--chip-si); color: var(--chip-si-texto); }
+.suma.mal { background: color-mix(in srgb, var(--error) 16%, transparent); color: var(--texto); border: 1px solid var(--error); }
+.lista-errores { margin: 0; padding: 8px 12px 8px 30px; border: 1px solid var(--error); border-radius: 8px; background: color-mix(in srgb, var(--error) 10%, transparent); color: var(--texto); }
+.lista-errores li { margin: 2px 0; }
+.nota-fijado { margin: 0; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--acento) 12%, transparent); border: 1px solid color-mix(in srgb, var(--acento) 40%, transparent); }
+.aviso-bloqueo { margin: 0; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--aviso) 18%, transparent); border: 1px solid var(--aviso); }
+.acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.dialogo .resultado .grande { font-size: 1.2rem; margin: 0; }
+.dialogo .resultado p { margin: 0; }
+@media (max-width: 700px) {
+  .dialogo { top: 0; left: 0; transform: none; width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; border: 0; }
+  .dialogo .campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .acciones .boton { flex: 1; padding: 10px 14px; }
+}

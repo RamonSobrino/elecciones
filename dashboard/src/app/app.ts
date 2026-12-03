@@ -5,6 +5,7 @@ import { Sesion } from './nucleo/sesion';
 import { Ayuntamientos } from './pantallas/ayuntamientos';
 import { Arbol } from './pantallas/arbol';
 import { Cabecera } from './pantallas/cabecera';
+import { Edicion } from './pantallas/edicion';
 import { Entrada } from './pantallas/entrada';
 import { Hemiciclo } from './pantallas/hemiciclo';
 import { Pendientes } from './pantallas/pendientes';
@@ -15,7 +16,7 @@ type Seccion = 'resultados' | 'mesas' | 'ayuntamientos' | 'pendientes';
 
 @Component({
   selector: 'app-root',
-  imports: [Entrada, Cabecera, Hemiciclo, Tarjetas, Resultados, Arbol, Ayuntamientos, Pendientes],
+  imports: [Entrada, Cabecera, Hemiciclo, Tarjetas, Resultados, Arbol, Ayuntamientos, Pendientes, Edicion],
   template: `
     @if (!sesion.activa()) {
       <app-entrada />
@@ -56,6 +57,7 @@ type Seccion = 'resultados' | 'mesas' | 'ayuntamientos' | 'pendientes';
           <p class="suave cargando">Cargando datos…</p>
         }
       </main>
+      <app-edicion />
     }
   `,
 })
