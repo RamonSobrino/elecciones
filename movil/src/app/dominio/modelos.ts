@@ -72,9 +72,26 @@ export interface Candidatura {
   orden: number;
 }
 
+export type Perfil = 'INTERVENTOR' | 'APODERADO' | 'COORDINACION';
+
+export const ETIQUETA_PERFIL: Record<Perfil, string> = {
+  INTERVENTOR: 'Interventor',
+  APODERADO: 'Apoderado',
+  COORDINACION: 'Coordinación',
+};
+
+export interface ConcejoApoderado {
+  ine: string;
+  nombre: string;
+}
+
 export interface MisMesas {
   mesas: Mesa[];
   candidaturas: Candidatura[];
+  /** Perfil del usuario (puede faltar = INTERVENTOR). */
+  perfil?: Perfil;
+  /** Concejos del apoderado (puede faltar = ninguno). */
+  concejos?: ConcejoApoderado[];
 }
 
 /** Datos que rellena el interventor (lo que viaja al servidor, sin los campos locales). */

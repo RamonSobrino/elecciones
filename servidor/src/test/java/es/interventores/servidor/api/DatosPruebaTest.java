@@ -35,7 +35,7 @@ class DatosPruebaTest extends BaseApiTest {
         assertEquals(3, circunscripciones.count());
         assertEquals(6, candidaturas.autonomicas().size());
         assertEquals(78 * 5 + count(5000) + count(20000), candidaturas.todasMunicipales().size());
-        assertEquals(todas.size() + 1, interventores.count());
+        assertEquals(todas.size() + 78 + 1, interventores.count());
         assertTrue(interventores.findByUsuario("coordinacion").orElseThrow().isCoordinacion());
         assertTrue(interventores.findByUsuario("i1443").isPresent());
         assertTrue(interventores.findByUsuario("i1444").isEmpty());
@@ -95,6 +95,24 @@ class DatosPruebaTest extends BaseApiTest {
         assertEquals(5, porNombre.get("Pesoz"));
         // Todo concejo de las mesas tiene su fila en concejo
         assertTrue(porNombre.keySet().containsAll(mesas.findAll().stream().map(Mesa::getConcejo).collect(Collectors.toSet())));
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void creaUnApoderadoPorConcejo() throws Exception {
+        var a = interventores.findByUsuario("a33044").orElseThrow();
+        assertEquals(Perfil.APODERADO, a.getPerfil());
+        assertFalse(a.isDebeCambiarPassword());
+        assertEquals(java.util.List.of("Oviedo"), a.getConcejos().stream().map(Concejo::getNombre).toList());
+        assertEquals(Perfil.INTERVENTOR, interventores.findByUsuario("i0001").orElseThrow().getPerfil());
+        assertEquals(Perfil.COORDINACION, interventores.findByUsuario("coordinacion").orElseThrow().getPerfil());
+        String token = login("a33044", "clave-de-prueba-1");
+        String r = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/mis-mesas")
+                        .header("Authorization", token))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertEquals(mesas.findAll().stream().filter(m -> m.getConcejo().equals("Oviedo")).count(),
+                com.jayway.jsonpath.JsonPath.<java.util.List<Object>>read(r, "$.mesas").size());
     }
 
     @Test

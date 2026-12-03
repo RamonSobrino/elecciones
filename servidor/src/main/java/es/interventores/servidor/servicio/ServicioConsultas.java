@@ -22,7 +22,8 @@ public class ServicioConsultas {
         this.envios = envios;
     }
 
-    public record InterventorMesa(String nombre, String telefono) {}
+    /** Contacto de una mesa: su interventor o un apoderado de su concejo ({@code perfil}). */
+    public record InterventorMesa(String nombre, String telefono, Perfil perfil) {}
 
     public record MesaPendiente(String codigo, String concejo, String colegio, String localidad,
                                 List<InterventorMesa> interventores) {}
@@ -35,12 +36,22 @@ public class ServicioConsultas {
             municipales.computeIfAbsent(c.getConcejo().getNombre(), k -> new ArrayList<>())
                     .add(new CandidaturaSalida(c.getSiglas(), c.getNombre(), c.getOrden()));
         }
+        // Un apoderado ve todas las mesas de sus concejos (una consulta de conjunto); el resto, las asignadas.
+        List<ConcejoRef> concejosApoderado = List.of();
+        Collection<Mesa> susMesas = yo.getMesas();
+        if (yo.getPerfil() == Perfil.APODERADO) {
+            concejosApoderado = yo.getConcejos().stream()
+                    .sorted(Comparator.comparing(Concejo::getNombre))
+                    .map(c -> new ConcejoRef(c.getIne(), c.getNombre())).toList();
+            susMesas = yo.getConcejos().isEmpty() ? List.of()
+                    : mesas.deConcejos(yo.getConcejos().stream().map(Concejo::getNombre).toList());
+        }
         // Lo que coordinación tiene fijado en mis mesas: una consulta de conjunto para todas.
         Map<Long, Map<TipoEnvio, EnvioVigente>> fijados = new HashMap<>();
-        for (EnvioVigente e : envios.vigentesDeCoordinacion(yo.getMesas().stream().map(Mesa::getId).toList())) {
+        for (EnvioVigente e : envios.vigentesDeCoordinacion(susMesas.stream().map(Mesa::getId).toList())) {
             fijados.computeIfAbsent(e.mesaId(), k -> new EnumMap<>(TipoEnvio.class)).put(e.tipo(), e);
         }
-        List<MesaSalida> lista = yo.getMesas().stream()
+        List<MesaSalida> lista = susMesas.stream()
                 .sorted(Comparator.comparing(Mesa::getCodigo))
                 .map(m -> new MesaSalida(m.getCodigo(), m.getConcejo(), m.getCircunscripcion().getNombre(),
                         m.getColegio(), m.getCenso(), m.getLocalidad(), m.getDireccion(),
@@ -51,7 +62,7 @@ public class ServicioConsultas {
         List<CandidaturaSalida> cands = candidaturas.autonomicas().stream()
                 .map(c -> new CandidaturaSalida(c.getSiglas(), c.getNombre(), c.getOrden()))
                 .toList();
-        return new MisMesasSalida(lista, cands);
+        return new MisMesasSalida(yo.getPerfil(), concejosApoderado, lista, cands);
     }
 
     private static Map<String, DatoCoordinacion> datosCoordinacion(Map<TipoEnvio, EnvioVigente> fijados) {
@@ -63,16 +74,29 @@ public class ServicioConsultas {
 
     @Transactional(readOnly = true)
     public List<MesaPendiente> mesasPendientes(TipoEnvio tipo) {
-        List<Interventor> todos = interventores.findAll();
+        // Contactos en dos consultas de conjunto: interventores por mesa y apoderados por concejo.
+        Map<Long, List<Interventor>> interventoresPorMesa = new HashMap<>();
+        for (Object[] f : interventores.activosPorMesa()) {
+            interventoresPorMesa.computeIfAbsent((Long) f[0], k -> new ArrayList<>()).add((Interventor) f[1]);
+        }
+        Map<String, List<Interventor>> apoderadosPorConcejo = new HashMap<>();
+        for (Object[] f : interventores.apoderadosActivosPorConcejo()) {
+            apoderadosPorConcejo.computeIfAbsent((String) f[0], k -> new ArrayList<>()).add((Interventor) f[1]);
+        }
         return mesas.findAll().stream()
                 .filter(m -> envios.ultimaVersion(m, tipo) == 0)
                 .sorted(Comparator.comparing(Mesa::getCodigo))
-                .map(m -> new MesaPendiente(m.getCodigo(), m.getConcejo(), m.getColegio(), m.getLocalidad(),
-                        todos.stream()
-                                .filter(i -> i.isActivo() && i.getMesas().stream().anyMatch(x -> x.getId().equals(m.getId())))
-                                .sorted(Comparator.comparing(Interventor::getNombre))
-                                .map(i -> new InterventorMesa(i.getNombre(), i.getTelefono()))
-                                .toList()))
+                .map(m -> {
+                    List<Interventor> contactos = new ArrayList<>(interventoresPorMesa.getOrDefault(m.getId(), List.of()));
+                    contactos.sort(Comparator.comparing(Interventor::getNombre));
+                    List<Interventor> apoderados = new ArrayList<>(apoderadosPorConcejo.getOrDefault(m.getConcejo(), List.of()));
+                    apoderados.sort(Comparator.comparing(Interventor::getNombre));
+                    contactos.addAll(apoderados);
+                    return new MesaPendiente(m.getCodigo(), m.getConcejo(), m.getColegio(), m.getLocalidad(),
+                            contactos.stream()
+                                    .map(i -> new InterventorMesa(i.getNombreCompleto(), i.getTelefono(), i.getPerfil()))
+                                    .toList());
+                })
                 .toList();
     }
 }

@@ -1,8 +1,11 @@
 import { Injectable, computed, signal } from '@angular/core';
+import { Perfil } from '../dominio/modelos';
 
 interface SesionGuardada {
   token: string;
   nombre: string;
+  perfil?: Perfil;
+  debeCambiarPassword?: boolean;
 }
 
 const CLAVE = 'interventores.sesion';
@@ -15,16 +18,51 @@ export class Sesion {
   readonly caducada = signal(false);
 
   readonly nombre = computed(() => this.datos()?.nombre ?? '');
+  /** Clave con la que se entró, solo en memoria: para precargar «clave actual» al cambiarla. */
+  private claveEntrada = '';
+  private usuario = '';
+  /** Mensaje para la pantalla de entrada (p. ej. tras un fallo al volver a entrar). */
+  readonly avisoEntrada = signal('');
+
+  readonly perfil = computed<Perfil>(() => this.datos()?.perfil ?? 'INTERVENTOR');
+  readonly esApoderado = computed(() => this.perfil() === 'APODERADO');
+  readonly debeCambiarPassword = computed(() => this.datos()?.debeCambiarPassword === true);
   readonly activa = computed(() => this.datos() !== null && !this.caducada());
 
   token(): string | null {
     return this.datos()?.token ?? null;
   }
 
-  iniciar(token: string, nombre: string): void {
-    const s = { token, nombre };
-    this.datos.set(s);
+  iniciar(token: string, nombre: string, perfil: Perfil = 'INTERVENTOR', debeCambiarPassword = false, clave = '', usuario = ''): void {
+    this.claveEntrada = clave;
+    this.usuario = usuario;
+    this.guardar({ token, nombre, perfil, debeCambiarPassword });
     this.caducada.set(false);
+  }
+
+  usuarioEntrada(): string {
+    return this.usuario;
+  }
+
+  /** El servidor exige cambiar la clave (403): se vuelve a la pantalla de cambio. */
+  exigirCambio(): void {
+    const d = this.datos();
+    if (d && !d.debeCambiarPassword) this.guardar({ ...d, debeCambiarPassword: true });
+  }
+
+  /** Clave con la que se acaba de entrar (vacía si la app se reinició desde entonces). */
+  claveActual(): string {
+    return this.claveEntrada;
+  }
+
+  passwordCambiada(): void {
+    this.claveEntrada = '';
+    const d = this.datos();
+    if (d) this.guardar({ ...d, debeCambiarPassword: false });
+  }
+
+  private guardar(s: SesionGuardada): void {
+    this.datos.set(s);
     try {
       localStorage.setItem(CLAVE, JSON.stringify(s));
     } catch {
@@ -37,6 +75,8 @@ export class Sesion {
   }
 
   cerrar(): void {
+    this.claveEntrada = '';
+    this.usuario = '';
     this.datos.set(null);
     this.caducada.set(false);
     try {

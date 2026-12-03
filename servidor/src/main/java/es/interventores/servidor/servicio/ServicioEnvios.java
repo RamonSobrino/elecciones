@@ -77,9 +77,17 @@ public class ServicioEnvios {
             "Este dato lo ha introducido coordinación y ya no se puede modificar desde la app.";
 
     private void comprobar(EnvioEntrada datos, Interventor yo, Mesa mesa) {
-        // La asignación se consulta con un exists (sin cargar la colección de mesas del interventor).
-        if (!yo.isCoordinacion() && !interventores.tieneAsignada(yo.getId(), mesa.getId())) {
-            throw new ErrorDeDatos(HttpStatus.FORBIDDEN, "No tienes asignada la mesa " + datos.mesa() + ".");
+        // Permisos con un exists (sin cargar las colecciones del usuario): el interventor, su mesa asignada;
+        // el apoderado, el concejo de la mesa entre los suyos.
+        if (!yo.isCoordinacion()) {
+            if (yo.getPerfil() == Perfil.APODERADO) {
+                if (!interventores.tieneConcejo(yo.getId(), mesa.getConcejo())) {
+                    throw new ErrorDeDatos(HttpStatus.FORBIDDEN,
+                            "No tienes asignado el concejo de la mesa " + datos.mesa() + " (" + mesa.getConcejo() + ").");
+                }
+            } else if (!interventores.tieneAsignada(yo.getId(), mesa.getId())) {
+                throw new ErrorDeDatos(HttpStatus.FORBIDDEN, "No tienes asignada la mesa " + datos.mesa() + ".");
+            }
         }
 
         // Un dato cuyo envío vigente es de coordinación solo lo puede cambiar coordinación (una consulta).

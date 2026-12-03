@@ -51,7 +51,25 @@ public class Controladores {
                 .filter(Interventor::isActivo)
                 .filter(x -> passwordEncoder.matches(entrada.password(), x.getPasswordHash()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario o contraseña incorrectos"));
-        return new LoginSalida(tokens.crear(i), i.getNombre(), i.isCoordinacion());
+        return new LoginSalida(tokens.crear(i), i.getNombre(), i.isCoordinacion(), i.getPerfil(), i.isDebeCambiarPassword());
+    }
+
+    /** Cambio de contraseña del propio usuario; también lo puede hacer con la clave temporal sin cambiar. */
+    @PostMapping("/auth/cambiar-password")
+    @org.springframework.transaction.annotation.Transactional
+    public ResponseEntity<Void> cambiarPassword(@Valid @RequestBody CambiarPasswordEntrada entrada,
+                                                @AuthenticationPrincipal Jwt token) {
+        Interventor yo = actual.de(token);
+        if (!passwordEncoder.matches(entrada.actual(), yo.getPasswordHash())) {
+            throw new ErrorDeDatos(HttpStatus.UNPROCESSABLE_CONTENT, "La contraseña actual no es correcta.");
+        }
+        if (entrada.actual().equals(entrada.nueva())) {
+            throw new ErrorDeDatos(HttpStatus.UNPROCESSABLE_CONTENT, "La nueva contraseña debe ser distinta de la actual.");
+        }
+        yo.setPasswordHash(passwordEncoder.encode(entrada.nueva()));
+        yo.setDebeCambiarPassword(false);
+        interventores.save(yo);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/salud")

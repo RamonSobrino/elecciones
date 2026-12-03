@@ -20,13 +20,22 @@ public class ServicioTokens {
         this.duracion = Duration.ofHours(props.jwtHoras());
     }
 
+    /**
+     * Con la clave temporal pendiente de cambiar, el token solo sirve para POST /auth/cambiar-password
+     * (alcance "cambiar-password"). Tras cambiarla hay que volver a entrar para obtener un token completo.
+     */
+    private static String scope(Interventor i) {
+        if (i.isDebeCambiarPassword()) return ConfiguracionSeguridad.SCOPE_CAMBIAR_PASSWORD;
+        return i.isCoordinacion() ? "interventor coordinacion" : "interventor";
+    }
+
     public String crear(Interventor interventor) {
         Instant ahora = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject(interventor.getId().toString())
                 .issuedAt(ahora)
                 .expiresAt(ahora.plus(duracion))
-                .claim("scope", interventor.isCoordinacion() ? "interventor coordinacion" : "interventor")
+                .claim("scope", scope(interventor))
                 .build();
         JwsHeader cabecera = JwsHeader.with(MacAlgorithm.HS256).build();
         return encoder.encode(JwtEncoderParameters.from(cabecera, claims)).getTokenValue();

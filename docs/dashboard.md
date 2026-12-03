@@ -130,12 +130,15 @@ instancias (cada una calcula el suyo). Ver `docs/rendimiento.md`.
 ### Ya existente
 
 - `GET /coordinacion/mesas-pendientes?tipo=PARTICIPACION_12|PARTICIPACION_14|PARTICIPACION_16|PARTICIPACION_18|ESCRUTINIO|ESCRUTINIO_MUNICIPAL`:
-  mesas sin dato (con `codigo`, `concejo`, `colegio`, `localidad`) y teléfono de sus interventores.
+  mesas sin dato (con `codigo`, `concejo`, `colegio`, `localidad`) y los contactos de cada una
+  (`interventores: [{nombre, telefono, perfil}]`): primero sus interventores y después los apoderados de su concejo
+  (`perfil` = `INTERVENTOR` o `APODERADO`; `nombre` incluye los apellidos). Solo usuarios activos.
 - `GET /mis-mesas` (app móvil): cada mesa lleva también `localidad`, `direccion` y `candidaturasMunicipales`
   (`[{siglas, nombre, orden}]` de su concejo); `candidaturas` sigue siendo la lista autonómica. Además lleva
   `bloqueados` (tipos fijados por coordinación, p. ej. `["PARTICIPACION_14", "ESCRUTINIO"]`; `[]` si ninguno) y
   `datosCoordinacion`: `{"<TIPO>": {votantes, votosBlancos, votosNulos, votosCandidaturas: {siglas: n}}}` con los
-  valores que puso coordinación (`{}` si ninguno).
+  valores que puso coordinación (`{}` si ninguno). La raíz lleva además `perfil` y `concejos` (`[{ine, nombre}]`, solo
+  para apoderados): un apoderado recibe todas las mesas de sus concejos. Ver `docs/usuarios.md`.
 - `GET /resultados`: cada mesa lleva `participacion12`, `participacion14`, `participacion16` y `participacion18`,
   `votantesEscrutinio` y `votantesEscrutinioMunicipal`. Los totales y escaños son los autonómicos.
 

@@ -18,4 +18,14 @@ public interface MesaRepository extends JpaRepository<Mesa, Long> {
     /** Todas las mesas con su circunscripción en una sola consulta. */
     @Query("select m from Mesa m join fetch m.circunscripcion")
     List<Mesa> todasConCircunscripcion();
+
+    /** Mesas de varios concejos (por nombre) con su circunscripción, en una sola consulta. */
+    @Query("select m from Mesa m join fetch m.circunscripcion where m.concejo in ?1")
+    List<Mesa> deConcejos(java.util.Collection<String> nombresConcejo);
+
+    List<Mesa> findByCodigoIn(java.util.Collection<String> codigos);
+
+    /** Circunscripción y número de mesas de cada concejo: filas (concejo, circunscripción, mesas). */
+    @Query("select m.concejo, m.circunscripcion.nombre, count(m) from Mesa m group by m.concejo, m.circunscripcion.nombre")
+    List<Object[]> resumenPorConcejo();
 }

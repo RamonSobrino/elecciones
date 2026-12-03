@@ -16,9 +16,13 @@ import { Sesion } from './nucleo/sesion';
       <div class="aviso aviso-error" role="alert">Tu sesión ha caducado. Vuelve a entrar; tus envíos pendientes se conservan.</div>
     }
     <main><router-outlet /></main>
-    @if (sesion.activa()) {
+    @if (sesion.activa() && !sesion.debeCambiarPassword()) {
       <nav class="barra">
-        <a routerLink="/mesa" routerLinkActive="activo">Mi mesa</a>
+        @if (sesion.esApoderado()) {
+          <a routerLink="/concejos" routerLinkActive="activo">Concejos</a>
+        } @else {
+          <a routerLink="/mesa" routerLinkActive="activo">Mi mesa</a>
+        }
         <a routerLink="/enviados" routerLinkActive="activo">
           Enviados
           @if (cola.pendientes().length) {
@@ -44,6 +48,10 @@ export class App {
     // Un rechazo (p. ej. dato fijado por coordinación) obliga a refrescar las mesas para bloquear ese dato.
     effect(() => {
       if (this.cola.rechazos() > 0) void this.api.refrescar();
+    });
+    // El servidor exige cambiar la clave: se lleva a esa pantalla.
+    effect(() => {
+      if (this.sesion.activa() && this.sesion.debeCambiarPassword()) void this.router.navigateByUrl('/cambiar-password');
     });
     effect(() => {
       if (this.sesion.caducada()) void this.router.navigateByUrl('/entrar');

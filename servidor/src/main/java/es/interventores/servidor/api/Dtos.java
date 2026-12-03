@@ -1,5 +1,6 @@
 package es.interventores.servidor.api;
 
+import es.interventores.servidor.dominio.Perfil;
 import es.interventores.servidor.dominio.TipoEnvio;
 import jakarta.validation.constraints.*;
 import java.time.OffsetDateTime;
@@ -13,7 +14,12 @@ public final class Dtos {
 
     public record LoginEntrada(@NotBlank String usuario, @NotBlank String password) {}
 
-    public record LoginSalida(String token, String nombre, boolean coordinacion) {}
+    public record LoginSalida(String token, String nombre, boolean coordinacion, Perfil perfil,
+                              boolean debeCambiarPassword) {}
+
+    public record CambiarPasswordEntrada(@NotBlank String actual, @NotBlank @Size(min = 8, max = 100) String nueva) {}
+
+    public record ConcejoRef(String ine, String nombre) {}
 
     public record MesaSalida(String codigo, String concejo, String circunscripcion, String colegio, int censo,
                             String localidad, String direccion, List<CandidaturaSalida> candidaturasMunicipales,
@@ -25,7 +31,55 @@ public final class Dtos {
 
     public record CandidaturaSalida(String siglas, String nombre, int orden) {}
 
-    public record MisMesasSalida(List<MesaSalida> mesas, List<CandidaturaSalida> candidaturas) {}
+    /** {@code perfil} y {@code concejos} (los del apoderado; vacío para los demás perfiles) van en la raíz. */
+    public record MisMesasSalida(Perfil perfil, List<ConcejoRef> concejos, List<MesaSalida> mesas,
+                                 List<CandidaturaSalida> candidaturas) {}
+
+    // ---- Gestión de usuarios (solo coordinación) ----
+
+    public record MesaRef(String codigo, String concejo, String colegio) {}
+
+    public record Usuario(Long id, String usuario, Perfil perfil, String nombre, String apellidos, String dni,
+                          String telefono, String email, String notas, boolean activo, boolean debeCambiarPassword,
+                          List<MesaRef> mesas, MesaRef mesa, List<ConcejoRef> concejos) {}
+
+    public record PaginaUsuarios(List<Usuario> contenido, long total) {}
+
+    public record UsuarioNuevo(
+            @NotBlank @Pattern(regexp = "[a-z0-9._-]{3,64}", message = "solo minúsculas, cifras, punto, guion y guion bajo (3 a 64)") String usuario,
+            @NotNull Perfil perfil,
+            @NotBlank @Size(max = 200) String nombre,
+            @Size(max = 200) String apellidos,
+            @Size(max = 20) String dni,
+            @Size(max = 20) String telefono,
+            @Size(max = 200) @Email String email,
+            @Size(max = 500) String notas) {}
+
+    public record UsuarioModificado(
+            @NotBlank @Size(max = 200) String nombre,
+            @Size(max = 200) String apellidos,
+            @Size(max = 20) String dni,
+            @Size(max = 20) String telefono,
+            @Size(max = 200) @Email String email,
+            @Size(max = 500) String notas,
+            @NotNull Boolean activo) {}
+
+    public record UsuarioCreado(Usuario usuario, String passwordTemporal) {}
+
+    public record PasswordTemporal(String passwordTemporal) {}
+
+    public record MesasEntrada(@NotNull List<@NotBlank String> mesas) {}
+
+    public record MesaEntrada(String mesa) {}
+
+    public record ConcejosEntrada(@NotNull List<@NotBlank String> concejos) {}
+
+    public record ConcejoResumen(String ine, String nombre, String circunscripcion, long mesas) {}
+
+    public record UsuarioRef(Long id, String usuario, String nombre, String apellidos) {}
+
+    public record MesaConAsignacion(String codigo, String concejo, String colegio, String localidad,
+                                    List<UsuarioRef> asignadoA) {}
 
     public record EnvioEntrada(
             @NotNull UUID uuidCliente,

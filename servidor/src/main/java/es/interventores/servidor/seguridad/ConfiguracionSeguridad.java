@@ -1,6 +1,10 @@
 package es.interventores.servidor.seguridad;
 
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import java.nio.charset.StandardCharsets;
 import javax.crypto.SecretKey;
@@ -22,7 +26,11 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class ConfiguracionSeguridad {
 
+    public static final String MENSAJE_DEBE_CAMBIAR_PASSWORD = "Debes cambiar la contraseña";
     public static final String ROL_COORDINACION = "SCOPE_coordinacion";
+    public static final String ROL_INTERVENTOR = "SCOPE_interventor";
+    public static final String SCOPE_CAMBIAR_PASSWORD = "cambiar-password";
+    public static final String ROL_CAMBIAR_PASSWORD = "SCOPE_" + SCOPE_CAMBIAR_PASSWORD;
 
     @Bean
     SecurityFilterChain filtros(HttpSecurity http) throws Exception {
@@ -35,10 +43,26 @@ public class ConfiguracionSeguridad {
                 .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
                 .requestMatchers("/salud").permitAll()
+                // Con la clave temporal sin cambiar, el token solo sirve para cambiarla.
+                .requestMatchers(HttpMethod.POST, "/auth/cambiar-password").hasAnyAuthority(ROL_INTERVENTOR, ROL_CAMBIAR_PASSWORD)
                 .requestMatchers("/resultados/**", "/coordinacion/**").hasAuthority(ROL_COORDINACION)
-                .anyRequest().authenticated())
+                .anyRequest().hasAuthority(ROL_INTERVENTOR))
+            .exceptionHandling(e -> e.accessDeniedHandler(accesoDenegado()))
             .oauth2ResourceServer(o -> o.jwt(j -> {}));
         return http.build();
+    }
+
+    /** 403 con el formato JSON de errores de la API; con clave temporal pendiente explica el motivo. */
+    private AccessDeniedHandler accesoDenegado() {
+        return (request, response, ex) -> {
+            Authentication a = SecurityContextHolder.getContext().getAuthentication();
+            boolean debeCambiar = a != null && a.getAuthorities().stream()
+                    .anyMatch(x -> ROL_CAMBIAR_PASSWORD.equals(x.getAuthority()));
+            String mensaje = debeCambiar ? MENSAJE_DEBE_CAMBIAR_PASSWORD : "No tienes permiso para hacer esto.";
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"errores\":[\"" + mensaje + "\"]}");
+        };
     }
 
     private SecretKey clave(PropiedadesInterventores props) {

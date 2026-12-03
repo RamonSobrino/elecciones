@@ -322,3 +322,87 @@ td.codigo .boton.mini { display: block; margin-top: 3px; font-family: system-ui,
   .dialogo .campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .acciones .boton { flex: 1; padding: 10px 14px; }
 }
+
+/* Gestión de usuarios */
+.visualmente-oculto { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+body.con-dialogo { overflow: hidden; }
+input[type="search"], textarea { font: inherit; color: var(--texto); background: var(--superficie); border: 1px solid var(--borde); border-radius: 8px; padding: 8px 10px; }
+.usuarios-filtros .busqueda { flex: 1 1 280px; max-width: 480px; }
+.usuarios-filtros .busqueda-campo { width: 100%; }
+.usuarios-filtros .nuevo { margin-left: auto; }
+.tabla-usuarios { min-width: 720px; }
+.tabla-usuarios.cargando-tabla { opacity: 0.6; }
+.tabla-usuarios td { vertical-align: middle; }
+.enlace-fila { font: inherit; background: none; border: 0; padding: 2px 0; color: var(--acento); font-weight: 600; cursor: pointer; text-align: left; border-bottom: 1px dotted currentColor; }
+.etiqueta.perfil { margin-left: 0; background: color-mix(in srgb, var(--acento) 16%, transparent); }
+.etiqueta.perfil.apoderado { background: color-mix(in srgb, var(--aviso) 28%, transparent); }
+.interventores .etiqueta.perfil { margin-left: 6px; }
+.chip.estado { min-width: 0; white-space: nowrap; }
+.chip.estado.activo { background: var(--chip-si); color: var(--chip-si-texto); }
+.chip.estado.cambiar { background: color-mix(in srgb, var(--aviso) 28%, transparent); color: var(--texto); }
+.chip.estado.inactivo { background: var(--chip-no); color: var(--chip-no-texto); }
+.paginador { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; }
+
+.dialogo.dialogo-ancho { width: min(820px, calc(100vw - 32px)); }
+.form-datos { display: grid; gap: 12px; }
+.dialogo .form-datos .campos { align-items: start; }
+.dialogo-sub { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.dialogo h3 { margin: 0 0 8px; font-size: 1rem; }
+.dialogo .form-datos .campo input, .dialogo .asignacion .campo input { text-align: left; font-variant-numeric: normal; }
+.dialogo .campo.ancho { grid-column: 1 / -1; }
+.grupo-campos { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 12px; }
+.grupo-campos legend { font-weight: 700; padding: 0; margin-bottom: 8px; }
+.perfil-radios { border: 1px solid var(--borde); border-radius: 10px; padding: 8px 12px 10px; margin: 0; display: grid; gap: 6px; min-width: 0; }
+.perfil-radios legend { font-weight: 600; font-size: 0.9rem; padding: 0 6px; }
+.perfil-radios label { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.dialogo .perfil-radios input, .dialogo .casilla input, .dialogo .opcion input { width: 18px; height: 18px; flex: none; padding: 0; }
+.casilla { display: flex; gap: 10px; align-items: flex-start; }
+.casilla input { margin-top: 2px; }
+.acciones.izq { justify-content: flex-start; align-items: center; }
+a.boton { text-decoration: none; display: inline-block; }
+.clave-caja { border: 2px solid var(--ok); border-radius: 12px; padding: 12px 14px; background: color-mix(in srgb, var(--ok) 8%, transparent); display: grid; gap: 10px; }
+.clave-fila { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.clave-valor { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.6rem; font-weight: 700; letter-spacing: 0.08em; user-select: all; background: var(--superficie); border: 1px dashed var(--borde); border-radius: 8px; padding: 4px 12px; overflow-wrap: anywhere; }
+.clave-ayuda { margin: 0; }
+.confirmacion { border: 1px solid var(--aviso); background: color-mix(in srgb, var(--aviso) 14%, transparent); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; }
+.confirmacion p { margin: 0; }
+.asignacion { border-top: 1px solid var(--borde); padding-top: 14px; display: grid; gap: 10px; }
+.asignacion h3 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.asignacion p { margin: 0; }
+.seleccion { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.seleccion li { display: inline-flex; align-items: center; gap: 6px; background: var(--chip-no); border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 0.85rem; max-width: 100%; }
+.quitar { font: inherit; border: 0; background: none; color: var(--suave); cursor: pointer; padding: 2px 6px; border-radius: 50%; }
+.quitar:hover { color: var(--error); }
+.lista-seleccion { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; border: 1px solid var(--borde); border-radius: 10px; }
+.lista-seleccion.rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.lista-seleccion li { border-bottom: 1px solid var(--borde); }
+.opcion { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; cursor: pointer; min-width: 0; }
+.opcion:hover { background: color-mix(in srgb, var(--acento) 8%, transparent); }
+.opcion.marcada { background: color-mix(in srgb, var(--acento) 14%, transparent); }
+.opcion input { margin-top: 2px; }
+.opcion-texto { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.opcion-texto .asignada { color: var(--aviso); font-weight: 600; }
+.opcion-texto .libre { color: var(--ok); }
+@media (max-width: 700px) {
+  .dialogo.dialogo-ancho { width: 100vw; }
+  .usuarios-filtros .nuevo { margin-left: 0; width: 100%; }
+  .usuarios-filtros .selector { width: 100%; }
+  .usuarios-filtros .selector select { flex: 1; min-width: 0; }
+  .tabla-usuarios { min-width: 0; }
+  .tabla-usuarios, .tabla-usuarios tbody { display: block; }
+  .tabla-usuarios thead { display: none; }
+  .tabla-usuarios tr.fila-usuario { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 8px 0; border-bottom: 1px solid var(--borde); }
+  .tabla-usuarios tr.fila-usuario td { border: 0; padding: 0; min-width: 0; overflow-wrap: anywhere; }
+  .tabla-usuarios td.u-usuario { grid-column: 1; grid-row: 1; }
+  .tabla-usuarios td.u-perfil { grid-column: 2; grid-row: 1; text-align: right; }
+  .tabla-usuarios td.u-nombre { grid-column: 1 / -1; grid-row: 2; font-weight: 600; }
+  .tabla-usuarios td.u-tel { grid-column: 1; grid-row: 3; font-size: 0.88rem; }
+  .tabla-usuarios td.u-estado { grid-column: 2; grid-row: 3; text-align: right; }
+  .tabla-usuarios td.u-asig { grid-column: 1 / -1; grid-row: 4; font-size: 0.88rem; }
+  .enlace-fila { padding: 8px 0; }
+  .clave-valor { font-size: 1.3rem; }
+  .lista-seleccion { max-height: 240px; }
+  .paginador .boton { padding: 8px 10px; }
+}
+.asignacion .mesa-actual { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.asignacion .subtitulo { margin: 6px 0 0; font-size: 1rem; }

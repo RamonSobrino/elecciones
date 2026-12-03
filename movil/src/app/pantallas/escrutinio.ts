@@ -4,13 +4,14 @@ import { AVISO_COORDINACION, Candidatura, datosDeCoordinacion, estaBloqueado, ET
 import { ValidadorEnvio, sumaCandidaturas } from '../dominio/validador-envio';
 import { ColaEnvios } from '../envios/cola-envios';
 import { ApiServidor } from '../nucleo/api-servidor';
+import { Sesion } from '../nucleo/sesion';
 import { parseEntero } from '../nucleo/numeros';
 
 @Component({
   selector: 'app-escrutinio',
   imports: [RouterLink],
   template: `
-    <a class="volver" routerLink="/mesa">&larr; Mi mesa</a>
+    <a class="volver" [routerLink]="volverA()">&larr; {{ sesion.esApoderado() ? 'Mesa ' + codigo : 'Mi mesa' }}</a>
     <h1>{{ titulo }}</h1>
     @if (mesa(); as m) {
       @if (candidaturas().length === 0 && !bloqueado()) {
@@ -76,8 +77,14 @@ export class Escrutinio {
   private readonly cola = inject(ColaEnvios);
   private readonly validador = new ValidadorEnvio();
 
-  private readonly codigo = this.ruta.snapshot.paramMap.get('codigo') ?? '';
+  protected readonly sesion = inject(Sesion);
+  protected readonly codigo = this.ruta.snapshot.paramMap.get('codigo') ?? '';
   private readonly api = inject(ApiServidor);
+
+  protected volverA(): string[] {
+    return this.sesion.esApoderado() ? ['/mesa', this.codigo] : ['/mesa'];
+  }
+
   private readonly guardadas = this.api.mesas;
   protected readonly mesa = computed<Mesa | undefined>(() => this.guardadas()?.mesas.find((m) => m.codigo === this.codigo));
   protected readonly tipo: TipoEnvio = this.ruta.snapshot.data['tipo'] === 'ESCRUTINIO_MUNICIPAL' ? 'ESCRUTINIO_MUNICIPAL' : 'ESCRUTINIO';
