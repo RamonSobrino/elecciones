@@ -3,6 +3,7 @@ import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Network } from '@capacitor/network';
 import { ApiServidor } from '../nucleo/api-servidor';
+import { selectorServidor } from '../nucleo/servidor-activo';
 import { ColaEnvios } from './cola-envios';
 
 const PERIODO_MS = 60_000;
@@ -36,7 +37,7 @@ export class DisparadoresCola {
       // En web, el plugin de red escucha los eventos online/offline del navegador.
       await Network.addListener('networkStatusChange', (estado) => {
         this.enLinea.set(estado.connected);
-        if (estado.connected) void this.cola.procesar();
+        if (estado.connected) void this.elegirYProcesar();
       });
     } catch {
       /* sin plugin: quedan los eventos del navegador */
@@ -50,7 +51,7 @@ export class DisparadoresCola {
     if (Capacitor.isNativePlatform()) {
       await App.addListener('appStateChange', (estado) => {
         if (estado.isActive) {
-          void this.cola.procesar();
+          void this.elegirYProcesar();
           void this.api.refrescar();
         }
       });
@@ -64,6 +65,12 @@ export class DisparadoresCola {
     }
 
     setInterval(() => void this.cola.procesar(), PERIODO_MS);
+    void this.elegirYProcesar();
+  }
+
+  /** Antes de vaciar la cola, la app nativa elige el servidor (los envíos pendientes salen por el activo). */
+  private async elegirYProcesar(): Promise<void> {
+    if (Capacitor.isNativePlatform()) await selectorServidor.elegir();
     void this.cola.procesar();
     void this.api.refrescar();
   }

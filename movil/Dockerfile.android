@@ -30,11 +30,12 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 
-# Web de prueba con la URL pública; con http:// se activa CAP_DEV (allowMixedContent en el WebView).
+# Web de prueba con la(s) URL(s) pública(s) (lista separada por comas); si alguna es http:// se activa CAP_DEV
+# (allowMixedContent en el WebView).
 # El manifest de debug ya permite tráfico en claro (usesCleartextTraffic).
-RUN test -n "$URL_PUBLICA" && sed -i "s|__URL_PUBLICA__|${URL_PUBLICA%/}|g" src/environments/environment.prueba.ts \
+RUN test -n "$URL_PUBLICA" && sed -i "s|__URL_PUBLICA__|$(printf '%s' "$URL_PUBLICA" | tr -d ' ')|g" src/environments/environment.prueba.ts \
     && npm run build:prueba \
-    && case "$URL_PUBLICA" in http://*) export CAP_DEV=1;; esac \
+    && case ",$(printf '%s' "$URL_PUBLICA" | tr -d ' ')" in *,http://*) export CAP_DEV=1;; esac \
     && npx cap sync android \
     && cd android && ./gradlew --no-daemon assembleDebug
 

@@ -3,7 +3,9 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { ColaEnvios } from './envios/cola-envios';
 import { DisparadoresCola } from './envios/disparadores-cola';
 import { ApiServidor } from './nucleo/api-servidor';
+import { Capacitor } from '@capacitor/core';
 import { Sesion } from './nucleo/sesion';
+import { etiquetaActiva } from './nucleo/servidor-activo';
 
 @Component({
   selector: 'app-root',
@@ -16,6 +18,9 @@ import { Sesion } from './nucleo/sesion';
       <div class="aviso aviso-error" role="alert">Tu sesión ha caducado. Vuelve a entrar; tus envíos pendientes se conservan.</div>
     }
     <main><router-outlet /></main>
+    @if (nativa) {
+      <p class="servidor-activo" style="text-align:center;font-size:.75rem;opacity:.6;margin:.25rem 0">Servidor: {{ servidor() }}</p>
+    }
     @if (sesion.activa() && !sesion.debeCambiarPassword()) {
       <nav class="barra">
         @if (sesion.esApoderado()) {
@@ -37,6 +42,8 @@ export class App {
   protected readonly cola = inject(ColaEnvios);
   protected readonly disparadores = inject(DisparadoresCola);
   protected readonly sesion = inject(Sesion);
+  protected readonly nativa = Capacitor.isNativePlatform();
+  protected readonly servidor = etiquetaActiva;
   private readonly router = inject(Router);
   private readonly api = inject(ApiServidor);
 

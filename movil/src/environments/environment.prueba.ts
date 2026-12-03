@@ -7,6 +7,10 @@ export const environment = {
   produccion: true,
   /** Navegador: mismo origen, nginx reenvía /api al servidor. */
   urlServidorNavegador: '/api',
-  /** App Android: URL pública del despliegue + /api (p. ej. http://192.168.1.129:8099/api). */
-  urlServidorNativo: '__URL_PUBLICA__/api',
+  /**
+   * App Android: lista de URLs separadas por comas, por orden de prioridad (p. ej.
+   * https://interventores.ramon-lab-ai.com,http://192.168.1.129:8099). Se les añade /api y la app usa la primera que responda.
+   */
+  urlsServidorNativo: '__URL_PUBLICA__',
+  sufijoApiNativo: '/api',
 };
