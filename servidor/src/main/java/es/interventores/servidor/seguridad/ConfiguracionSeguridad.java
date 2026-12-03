@@ -26,6 +26,7 @@ public class ConfiguracionSeguridad {
     @Bean
     SecurityFilterChain filtros(HttpSecurity http) throws Exception {
         http
+            .cors(org.springframework.security.config.Customizer.withDefaults())
             .csrf(c -> c.disable()) // API sin cookies: el token va en la cabecera
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
