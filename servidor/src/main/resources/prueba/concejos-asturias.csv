@@ -1,79 +1,79 @@
-ine;concejo;circunscripcion;censo
-33001;Allande;Occidental;1397
-33002;Aller;Central;8906
-33003;Amieva;Oriental;552
-33004;Avilés;Central;63026
-33005;Belmonte de Miranda;Occidental;1272
-33006;Bimenes;Central;1452
-33007;Boal;Occidental;1310
-33008;Cabrales;Oriental;1623
-33009;Cabranes;Oriental;908
-33010;Candamo;Occidental;1693
-33011;Cangas del Narcea;Occidental;10000
-33012;Cangas de Onís;Oriental;5180
-33013;Caravia;Oriental;438
-33014;Carreño;Central;8618
-33015;Caso;Central;1313
-33016;Castrillón;Central;18688
-33017;Castropol;Occidental;2860
-33018;Coaña;Occidental;2791
-33019;Colunga;Oriental;2766
-33020;Corvera de Asturias;Central;12985
-33021;Cudillero;Occidental;4262
-33022;Degaña;Occidental;712
-33023;El Franco;Occidental;3207
-33024;Gijón;Central;220525
-33025;Gozón;Central;8986
-33026;Grado;Occidental;7981
-33027;Grandas de Salime;Occidental;716
-33028;Ibias;Occidental;1041
-33029;Illano;Occidental;270
-33030;Illas;Central;907
-33031;Langreo;Central;32414
-33032;Laviana;Central;10631
-33033;Lena;Central;8925
-33034;Valdés;Occidental;9530
-33035;Llanera;Central;11406
-33036;Llanes;Oriental;11315
-33037;Mieres;Central;31567
-33038;Morcín;Central;2177
-33039;Muros de Nalón;Occidental;1668
-33040;Nava;Oriental;4497
-33041;Navia;Occidental;6910
-33042;Noreña;Central;4199
-33043;Onís;Oriental;639
-33044;Oviedo;Central;173514
-33045;Parres;Oriental;4301
-33046;Peñamellera Alta;Oriental;481
-33047;Peñamellera Baja;Oriental;1057
-33048;Pesoz;Occidental;130
-33049;Piloña;Oriental;5795
-33050;Ponga;Oriental;533
-33051;Pravia;Occidental;6618
-33052;Proaza;Central;662
-33053;Quirós;Central;1052
-33054;Las Regueras;Central;1637
-33055;Ribadedeva;Oriental;1465
-33056;Ribadesella;Oriental;4700
-33057;Ribera de Arriba;Central;1520
-33058;Riosa;Central;1548
-33059;Salas;Occidental;4176
-33060;San Martín del Rey Aurelio;Central;13430
-33061;San Martín de Oscos;Occidental;311
-33062;Santa Eulalia de Oscos;Occidental;366
-33063;San Tirso de Abres;Occidental;362
-33064;Santo Adriano;Central;241
-33065;Sariego;Central;1099
-33066;Siero;Central;43249
-33067;Sobrescobio;Central;770
-33068;Somiedo;Occidental;997
-33069;Soto del Barco;Central;3373
-33070;Tapia de Casariego;Occidental;3162
-33071;Taramundi;Occidental;516
-33072;Teverga;Occidental;1423
-33073;Tineo;Occidental;7676
-33074;Vegadeo;Occidental;3235
-33075;Villanueva de Oscos;Occidental;229
-33076;Villaviciosa;Oriental;12560
-33077;Villayón;Occidental;1011
-33078;Yernes y Tameza;Occidental;131
+ine;concejo;circunscripcion;censo;concejales
+33001;Allande;Occidental;1397;9
+33002;Aller;Central;8906;17
+33003;Amieva;Oriental;552;7
+33004;Avilés;Central;63026;25
+33005;Belmonte de Miranda;Occidental;1272;9
+33006;Bimenes;Central;1452;9
+33007;Boal;Occidental;1310;9
+33008;Cabrales;Oriental;1623;9
+33009;Cabranes;Oriental;908;9
+33010;Candamo;Occidental;1693;9
+33011;Cangas del Narcea;Occidental;10000;17
+33012;Cangas de Onís;Oriental;5180;13
+33013;Caravia;Oriental;438;7
+33014;Carreño;Central;8618;17
+33015;Caso;Central;1313;9
+33016;Castrillón;Central;18688;21
+33017;Castropol;Occidental;2860;11
+33018;Coaña;Occidental;2791;11
+33019;Colunga;Oriental;2766;11
+33020;Corvera de Asturias;Central;12985;17
+33021;Cudillero;Occidental;4262;11
+33022;Degaña;Occidental;712;7
+33023;El Franco;Occidental;3207;11
+33024;Gijón;Central;220525;27
+33025;Gozón;Central;8986;17
+33026;Grado;Occidental;7981;13
+33027;Grandas de Salime;Occidental;716;7
+33028;Ibias;Occidental;1041;9
+33029;Illano;Occidental;270;7
+33030;Illas;Central;907;9
+33031;Langreo;Central;32414;21
+33032;Laviana;Central;10631;17
+33033;Lena;Central;8925;17
+33034;Valdés;Occidental;9530;17
+33035;Llanera;Central;11406;17
+33036;Llanes;Oriental;11315;17
+33037;Mieres;Central;31567;21
+33038;Morcín;Central;2177;11
+33039;Muros de Nalón;Occidental;1668;9
+33040;Nava;Oriental;4497;13
+33041;Navia;Occidental;6910;13
+33042;Noreña;Central;4199;13
+33043;Onís;Oriental;639;7
+33044;Oviedo;Central;173514;27
+33045;Parres;Oriental;4301;13
+33046;Peñamellera Alta;Oriental;481;7
+33047;Peñamellera Baja;Oriental;1057;9
+33048;Pesoz;Occidental;130;5
+33049;Piloña;Oriental;5795;13
+33050;Ponga;Oriental;533;7
+33051;Pravia;Occidental;6618;13
+33052;Proaza;Central;662;7
+33053;Quirós;Central;1052;9
+33054;Las Regueras;Central;1637;9
+33055;Ribadedeva;Oriental;1465;9
+33056;Ribadesella;Oriental;4700;13
+33057;Ribera de Arriba;Central;1520;9
+33058;Riosa;Central;1548;9
+33059;Salas;Occidental;4176;11
+33060;San Martín del Rey Aurelio;Central;13430;17
+33061;San Martín de Oscos;Occidental;311;7
+33062;Santa Eulalia de Oscos;Occidental;366;7
+33063;San Tirso de Abres;Occidental;362;7
+33064;Santo Adriano;Central;241;7
+33065;Sariego;Central;1099;9
+33066;Siero;Central;43249;25
+33067;Sobrescobio;Central;770;7
+33068;Somiedo;Occidental;997;9
+33069;Soto del Barco;Central;3373;11
+33070;Tapia de Casariego;Occidental;3162;11
+33071;Taramundi;Occidental;516;7
+33072;Teverga;Occidental;1423;9
+33073;Tineo;Occidental;7676;13
+33074;Vegadeo;Occidental;3235;11
+33075;Villanueva de Oscos;Occidental;229;7
+33076;Villaviciosa;Oriental;12560;17
+33077;Villayón;Occidental;1011;9
+33078;Yernes y Tameza;Occidental;131;5

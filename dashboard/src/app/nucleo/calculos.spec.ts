@@ -5,8 +5,12 @@ import {
   masVotada,
   normalizar,
   participacion,
+  participaciones,
+  participacionMesa,
+  ultimaParticipacion,
   porcentaje,
   progresoEscrutinio,
+  progresoMunicipal,
   votosValidos,
 } from './calculos';
 
@@ -36,6 +40,38 @@ describe('cálculos del panel', () => {
     const b = bloque();
     expect(participacion(b, 14)).toEqual({ pct: 20, mesas: 4, mesasTotal: 10 });
     expect(participacion(b, 18).pct).toBeNull();
+  });
+
+  it('progreso municipal y pendiente de escrutinio municipal', () => {
+    const p = progresoMunicipal(bloque({ mesasEscrutadasMunicipal: 2, censoEscrutadoMunicipal: 1000 }));
+    expect(p.pctMesas).toBe(20);
+    expect(progresoMunicipal(bloque()).pctMesas).toBe(0);
+    const m: Mesa = { codigo: 'x', colegio: 'c', censo: 100, p14: null, p18: null, escrutinio: { votantes: 1, blancos: 0, nulos: 0, votos: {} } };
+    expect(estaPendiente(m, 'ESCRUTINIO_MUNICIPAL')).toBe(true);
+    expect(estaPendiente({ ...m, escrutinioMunicipal: m.escrutinio }, 'ESCRUTINIO_MUNICIPAL')).toBe(false);
+    expect(estaPendiente(m, 'ESCRUTINIO')).toBe(false);
+  });
+
+  it('participación a las 12 y a las 16, y campos ausentes como sin datos', () => {
+    const b = bloque({ mesas12: 6, censo12: 4000, votantes12: 400, mesas16: 2, censo16: 1000, votantes16: 350 });
+    expect(participacion(b, 12)).toEqual({ pct: 10, mesas: 6, mesasTotal: 10 });
+    expect(participacion(b, 16)).toEqual({ pct: 35, mesas: 2, mesasTotal: 10 });
+    expect(participaciones(b).map((p) => p.hora)).toEqual([12, 14, 16, 18]);
+    expect(participacion(bloque(), 12).pct).toBeNull();
+  });
+
+  it('última hora con datos', () => {
+    expect(ultimaParticipacion(bloque())).toEqual({ hora: 14, pct: 20 });
+    expect(ultimaParticipacion(bloque({ mesas12: 1, censo12: 100, votantes12: 10, mesas16: 1, censo16: 100, votantes16: 30 }))).toEqual({ hora: 16, pct: 30 });
+    expect(ultimaParticipacion(bloque({ mesas14: 0, censo14: 0, votantes14: 0 }))).toBeNull();
+  });
+
+  it('participación y pendientes de mesa a las horas nuevas', () => {
+    const m: Mesa = { codigo: 'x', colegio: 'c', censo: 100, p12: 5, p14: null, p16: null, p18: null, escrutinio: null };
+    expect(participacionMesa(m, 12)).toBe(5);
+    expect(participacionMesa(m, 16)).toBeNull();
+    expect(estaPendiente(m, 'PARTICIPACION_12')).toBe(false);
+    expect(estaPendiente(m, 'PARTICIPACION_16')).toBe(true);
   });
 
   it('filas de resultado en el orden de las candidaturas con % sobre válidos', () => {

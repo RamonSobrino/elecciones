@@ -9,9 +9,15 @@ export interface Candidatura {
 /** Totales comunes a todos los ámbitos (Asturias, circunscripción y concejo). */
 export interface BloqueBase {
   censo: number;
+  mesas12?: number;
+  censo12?: number;
+  votantes12?: number;
   mesas14: number;
   censo14: number;
   votantes14: number;
+  mesas16?: number;
+  censo16?: number;
+  votantes16?: number;
   mesas18: number;
   censo18: number;
   votantes18: number;
@@ -21,6 +27,9 @@ export interface BloqueBase {
   blancos: number;
   nulos: number;
   votos: Record<string, number>;
+  /** Mesas con escrutinio municipal y su censo. */
+  mesasEscrutadasMunicipal?: number;
+  censoEscrutadoMunicipal?: number;
 }
 
 /** Asturias y circunscripciones: `mesas` es el número de mesas. En los concejos `mesas` es la lista de mesas. */
@@ -39,17 +48,45 @@ export interface Escrutinio {
 
 export interface Mesa {
   codigo: string;
+  /** Nombre del local electoral. */
   colegio: string;
+  /** Pueblo o barrio del local. */
+  localidad?: string | null;
+  direccion?: string | null;
   censo: number;
+  p12?: number | null;
   p14: number | null;
+  p16?: number | null;
   p18: number | null;
+  /** Autonómico. */
   escrutinio: Escrutinio | null;
+  /** Municipal (ayuntamiento de la mesa). */
+  escrutinioMunicipal?: Escrutinio | null;
 }
 
 /** En el concejo, `mesas` es el array de mesas (su número es `mesas.length`). */
 export interface ConcejoApi extends BloqueBase {
   nombre: string;
+  /** Código INE del concejo; null si no está en la tabla de concejos del servidor. */
+  ine?: string | null;
+  /** Concejales legales del ayuntamiento; null si se desconocen. */
+  concejales?: number | null;
+  /** Candidaturas del ayuntamiento (escrutinio municipal). */
+  candidaturasMunicipales?: Candidatura[];
+  /** Totales del escrutinio municipal del concejo. */
+  municipal?: Municipal;
+  /** Concejales con el escrutinio municipal (D'Hondt, barrera 5 %); null si no hay concejales. */
+  repartoConcejales?: Reparto | null;
   mesas: Mesa[];
+}
+
+export interface Municipal {
+  mesasEscrutadas: number;
+  censoEscrutado: number;
+  votantes: number;
+  blancos: number;
+  nulos: number;
+  votos: Record<string, number>;
 }
 
 export interface CocienteEscano {
@@ -82,12 +119,17 @@ export interface Asturias extends Bloque {
 export interface Panel {
   version: number;
   generadoEn: string;
+  /** Barrera (%) del reparto de concejales; 5 si el servidor no la envía. */
+  barreraConcejales?: number;
   candidaturas: Candidatura[];
   asturias: Asturias;
   circunscripciones: Circunscripcion[];
 }
 
-export type TipoPendiente = 'PARTICIPACION_14' | 'PARTICIPACION_18' | 'ESCRUTINIO';
+export type TipoPendiente = 'PARTICIPACION_12' | 'PARTICIPACION_14' | 'PARTICIPACION_16' | 'PARTICIPACION_18' | 'ESCRUTINIO' | 'ESCRUTINIO_MUNICIPAL';
+
+export type HoraParticipacion = 12 | 14 | 16 | 18;
+export const HORAS: HoraParticipacion[] = [12, 14, 16, 18];
 
 export interface InterventorPendiente {
   nombre: string;
@@ -98,6 +140,7 @@ export interface MesaPendiente {
   codigo: string;
   concejo: string;
   colegio: string;
+  localidad?: string | null;
   interventores: InterventorPendiente[];
 }
 

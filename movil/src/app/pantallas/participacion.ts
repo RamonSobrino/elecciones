@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ETIQUETA_TIPO, Mesa, TipoEnvio } from '../dominio/modelos';
+import { Envio, ETIQUETA_TIPO, horaSugerida, HORAS_PARTICIPACION, Mesa, TipoEnvio, tipoDeHora } from '../dominio/modelos';
 import { ValidadorEnvio } from '../dominio/validador-envio';
 import { ColaEnvios } from '../envios/cola-envios';
 import { ApiServidor } from '../nucleo/api-servidor';
@@ -11,22 +11,37 @@ import { parseEntero } from '../nucleo/numeros';
   imports: [RouterLink],
   template: `
     <a class="volver" routerLink="/mesa">&larr; Mi mesa</a>
-    <h1>{{ titulo }}</h1>
+    <h1>{{ titulo() }}</h1>
     @if (mesa(); as m) {
       <p>Mesa {{ m.codigo }} · Censo {{ m.censo }}</p>
+      @if (m.colegio) {
+        <p class="suave">{{ m.colegio }}@if (m.localidad) { · {{ m.localidad }} }</p>
+      }
       @if (!confirmando()) {
+        <div class="horas" role="group" aria-label="Hora de la participación">
+          @for (h of horas; track h) {
+            <button type="button" class="boton secundario" [class.activa]="hora() === h"
+                    [attr.aria-pressed]="hora() === h" (click)="elegirHora(h)">{{ h }} h</button>
+          }
+        </div>
         <label for="votantes">Votantes que han votado</label>
         <input id="votantes" inputmode="numeric" autocomplete="off" [value]="texto()"
                (input)="texto.set($any($event.target).value)" />
         @for (e of errores(); track e) {
           <p class="error" role="alert">{{ e }}</p>
         }
+        @for (a of avisos(); track a) {
+          <p class="aviso-local" role="status">{{ a }}</p>
+        }
         <button class="boton" (click)="revisar()">Revisar y enviar</button>
       } @else {
         <section class="tarjeta" aria-label="Resumen">
           <h2>Confirma el envío</h2>
-          <p>{{ titulo }} · mesa {{ m.codigo }}</p>
+          <p>{{ titulo() }} · mesa {{ m.codigo }}</p>
           <p class="grande">{{ votantes() }} votantes</p>
+          @for (a of avisos(); track a) {
+            <p class="aviso-local" role="status">{{ a }}</p>
+          }
         </section>
         <button class="boton" (click)="confirmar()" [disabled]="guardando()">Confirmar y enviar</button>
         <button class="boton secundario" (click)="confirmando.set(false)">Volver y corregir</button>
@@ -43,8 +58,10 @@ export class Participacion {
   private readonly validador = new ValidadorEnvio();
 
   private readonly codigo = this.ruta.snapshot.paramMap.get('codigo') ?? '';
-  protected readonly tipo: TipoEnvio = this.ruta.snapshot.paramMap.get('hora') === '18' ? 'PARTICIPACION_18' : 'PARTICIPACION_14';
-  protected readonly titulo = ETIQUETA_TIPO[this.tipo];
+  protected readonly horas = HORAS_PARTICIPACION;
+  protected readonly hora = signal<number>(this.horaInicial());
+  protected readonly tipo = computed<TipoEnvio>(() => tipoDeHora(this.hora()) ?? 'PARTICIPACION_14');
+  protected readonly titulo = computed(() => ETIQUETA_TIPO[this.tipo()]);
   protected readonly mesa = signal<Mesa | undefined>(
     inject(ApiServidor).misMesasGuardadas()?.mesas.find((m) => m.codigo === this.codigo),
   );
@@ -55,10 +72,31 @@ export class Participacion {
   protected readonly guardando = signal(false);
   protected readonly errores = signal<string[]>([]);
 
+  /** Participaciones ya enviadas (o pendientes de enviar) de esta mesa en otras horas. */
+  private readonly previas = computed(() => {
+    const ultimos = new Map<string, Envio>();
+    for (const e of this.cola.envios()) if (e.mesa === this.codigo && e.estado !== 'rechazado') ultimos.set(e.tipo, e);
+    return [...ultimos.values()].map((e) => ({ tipo: e.tipo, votantes: e.votantes }));
+  });
+  protected readonly avisos = computed(() => this.validador.avisos(this.tipo(), this.votantes(), this.previas()));
+
+  /** La hora de la ruta si es válida; si no, la siguiente pendiente según la hora local. */
+  private horaInicial(): number {
+    const h = Number(this.ruta.snapshot.paramMap.get('hora'));
+    if (tipoDeHora(h)) return h;
+    const enviadas = this.cola.envios().filter((e) => e.mesa === this.codigo && e.estado !== 'rechazado').map((e) => e.tipo);
+    return horaSugerida(new Date(), enviadas);
+  }
+
+  protected elegirHora(h: number): void {
+    this.hora.set(h);
+    this.errores.set([]);
+  }
+
   protected revisar(): void {
     const m = this.mesa();
     if (!m) return;
-    const errores = this.validador.validar({ tipo: this.tipo, votantes: this.votantes() }, m.censo, []);
+    const errores = this.validador.validar({ tipo: this.tipo(), votantes: this.votantes() }, m.censo, []);
     this.errores.set(errores);
     this.confirmando.set(errores.length === 0);
   }
@@ -68,7 +106,7 @@ export class Participacion {
     if (this.guardando() || votantes === null) return;
     this.guardando.set(true);
     // Primero se guarda en local (no se pierde aunque se cierre la app); el envío sale después.
-    await this.cola.encolar({ mesa: this.codigo, tipo: this.tipo, votantes });
+    await this.cola.encolar({ mesa: this.codigo, tipo: this.tipo(), votantes });
     void this.cola.procesar({ forzar: true });
     await this.router.navigateByUrl('/enviados');
   }

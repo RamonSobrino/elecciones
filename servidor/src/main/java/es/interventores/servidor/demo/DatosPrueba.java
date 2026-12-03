@@ -27,11 +27,12 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Datos de PRUEBA GENERAL de Asturias: 78 concejos reales (fichero {@code prueba/concejos-asturias.csv}),
  * las mesas, un interventor por mesa ({@code i0001}, {@code i0002}...) y el usuario {@code coordinacion}.
  *
- * <p>Las mesas salen de las 832 secciones censales reales de {@code prueba/secciones-asturias-2023.csv}
- * ({@code ine;distrito;seccion;censo}): una mesa por cada 800 electores de la sección, redondeando hacia arriba
- * (1.456 mesas), con letra {@code U} si la sección tiene una sola mesa y {@code A}, {@code B}... si tiene varias.
- * Si existe en el classpath {@code prueba/mesas-asturias.csv} ({@code ine;distrito;seccion;mesa;censo}, las mesas
- * oficiales; ver {@code herramientas/mesas_infoelectoral.py}) se usa ese fichero en su lugar.
+ * <p>Las mesas salen de {@code prueba/mesas-asturias.csv}
+ * ({@code ine;distrito;seccion;mesa;censo;local;direccion;localidad}): las 1.443 mesas oficiales de la relación de
+ * secciones, mesas y locales del BOPA (el censo por mesa es una estimación). Si ese fichero no existe, se estiman
+ * desde las 832 secciones censales de {@code prueba/secciones-asturias-2023.csv}
+ * ({@code ine;distrito;seccion;censo}): una mesa por cada 800 electores, redondeando hacia arriba (1.456 mesas), con
+ * letra {@code U} si la sección tiene una sola mesa y {@code A}, {@code B}... si tiene varias.
  * El código de mesa es {@code 33-<ine3>-<distrito>-<seccion>-<letra>}.
  *
  * <p>Solo actúa con {@code interventores.datos-prueba=true} (variable DATOS_PRUEBA) y con la base vacía
@@ -53,6 +54,7 @@ public class DatosPrueba implements ApplicationRunner {
     private final String claveCoordinacion;
     private final CircunscripcionRepository circunscripciones;
     private final MesaRepository mesas;
+    private final ConcejoRepository concejosRepo;
     private final CandidaturaRepository candidaturas;
     private final InterventorRepository interventores;
     private final PasswordEncoder encoder;
@@ -62,37 +64,46 @@ public class DatosPrueba implements ApplicationRunner {
                        @Value("${interventores.clave-prueba:}") String clavePrueba,
                        @Value("${interventores.clave-coordinacion:}") String claveCoordinacion,
                        CircunscripcionRepository circunscripciones, MesaRepository mesas,
-                       CandidaturaRepository candidaturas, InterventorRepository interventores,
+                       ConcejoRepository concejosRepo, CandidaturaRepository candidaturas, InterventorRepository interventores,
                        PasswordEncoder encoder, TransactionTemplate tx) {
         this.activo = activo;
         this.clavePrueba = clavePrueba;
         this.claveCoordinacion = claveCoordinacion;
         this.circunscripciones = circunscripciones;
         this.mesas = mesas;
+        this.concejosRepo = concejosRepo;
         this.candidaturas = candidaturas;
         this.interventores = interventores;
         this.encoder = encoder;
         this.tx = tx;
     }
 
-    record Concejo(String ine, String nombre, String circunscripcion, int censo) {}
+    record FilaConcejo(String ine, String nombre, String circunscripcion, int censo, int concejales) {}
 
     /** Una mesa lista para crear: sección censal, letra y censo. */
-    record MesaCsv(String ine, String distrito, String seccion, String mesa, int censo) {}
+    record MesaCsv(String ine, String distrito, String seccion, String mesa, int censo,
+                   String local, String direccion, String localidad) {}
 
     @Override
     public void run(ApplicationArguments args) {
         if (!activo) return;
         exigirClave("interventores.clave-prueba (variable CLAVE_PRUEBA)", clavePrueba);
         exigirClave("interventores.clave-coordinacion (variable CLAVE_COORDINACION)", claveCoordinacion);
-        Map<String, Concejo> concejos = leerConcejos();
+        Map<String, FilaConcejo> concejos = leerConcejos();
         List<MesaCsv> filasMesas = leerMesas();
 
         tx.executeWithoutResult(s -> {
             if (circunscripciones.count() > 0 || interventores.count() > 0) {
-                log.info("Datos de prueba: la base ya tiene datos, no se crea nada");
+                // Despliegues anteriores a la tabla concejo: se completa solo esa tabla.
+                if (concejosRepo.count() == 0 && mesas.count() > 0) {
+                    concejosRepo.saveAll(filasConcejo(concejos));
+                    log.info("Datos de prueba: creados {} concejos con su número de concejales", concejos.size());
+                } else {
+                    log.info("Datos de prueba: la base ya tiene datos, no se crea nada");
+                }
                 return;
             }
+            List<Concejo> guardados = concejosRepo.saveAll(filasConcejo(concejos));
             Map<String, Circunscripcion> circ = new HashMap<>();
             circ.put("Central", circunscripciones.save(new Circunscripcion("Central", 34)));
             circ.put("Occidental", circunscripciones.save(new Circunscripcion("Occidental", 6)));
@@ -106,16 +117,19 @@ public class DatosPrueba implements ApplicationRunner {
                     new Candidatura("FORO", "Foro Asturias", 5),
                     new Candidatura("PODEMOS", "Podemos Asturies", 6)));
 
+            candidaturas.saveAll(candidaturasMunicipales(guardados, concejos));
+
             List<Mesa> todas = new ArrayList<>();
             for (MesaCsv f : filasMesas) {
-                Concejo c = concejos.get(f.ine());
+                FilaConcejo c = concejos.get(f.ine());
                 if (c == null) throw new IllegalStateException("Concejo desconocido en el CSV de mesas: " + f.ine());
                 Circunscripcion cir = circ.get(c.circunscripcion());
                 if (cir == null) throw new IllegalStateException("Circunscripción desconocida en el CSV: " + c.circunscripcion());
                 String ine3 = f.ine().substring(f.ine().length() - 3);
                 String codigo = "33-%s-%s-%s-%s".formatted(ine3, f.distrito(), f.seccion(), f.mesa());
-                String colegio = "Local de la sección %s-%s (%s)".formatted(f.distrito(), f.seccion(), c.nombre());
-                todas.add(new Mesa(codigo, c.nombre(), cir, colegio, f.censo()));
+                String colegio = f.local() != null ? f.local()
+                        : "Local de la sección %s-%s (%s)".formatted(f.distrito(), f.seccion(), c.nombre());
+                todas.add(new Mesa(codigo, c.nombre(), cir, colegio, f.censo(), f.direccion(), f.localidad()));
             }
             List<Mesa> guardadas = mesas.saveAll(todas);
 
@@ -137,6 +151,33 @@ public class DatosPrueba implements ApplicationRunner {
         });
     }
 
+    /**
+     * Candidaturas municipales ficticias de prueba: PSOE, PP, VOX e IU-CXA en todos los concejos; FORO con censo
+     * de 5.000 o más; PODEMOS con 20.000 o más; y una agrupación vecinal local ("AV") en cada uno.
+     */
+    static List<Candidatura> candidaturasMunicipales(List<Concejo> guardados, Map<String, FilaConcejo> filas) {
+        Map<String, Integer> censoPorIne = new HashMap<>();
+        filas.values().forEach(f -> censoPorIne.put(f.ine(), f.censo()));
+        List<Candidatura> res = new ArrayList<>();
+        for (Concejo c : guardados) {
+            int censo = censoPorIne.getOrDefault(c.getIne(), 0);
+            int orden = 1;
+            res.add(new Candidatura("PSOE", "PSOE", orden++, c));
+            res.add(new Candidatura("PP", "Partido Popular", orden++, c));
+            res.add(new Candidatura("VOX", "Vox", orden++, c));
+            res.add(new Candidatura("IU-CXA", "IU-Convocatoria por Asturies", orden++, c));
+            if (censo >= 5000) res.add(new Candidatura("FORO", "Foro Asturias", orden++, c));
+            if (censo >= 20000) res.add(new Candidatura("PODEMOS", "Podemos Asturies", orden++, c));
+            res.add(new Candidatura("AV", "Agrupación vecinal de " + c.getNombre(), orden, c));
+        }
+        return res;
+    }
+
+    private static List<es.interventores.servidor.dominio.Concejo> filasConcejo(Map<String, FilaConcejo> concejos) {
+        return concejos.values().stream()
+                .map(c -> new es.interventores.servidor.dominio.Concejo(c.ine(), c.nombre(), c.concejales())).toList();
+    }
+
     /** Número de mesas de una sección: una por cada 800 electores, redondeando hacia arriba (mínimo 1). */
     static int mesasDe(int censo) {
         return Math.max(1, (censo + ELECTORES_POR_MESA - 1) / ELECTORES_POR_MESA);
@@ -144,25 +185,34 @@ public class DatosPrueba implements ApplicationRunner {
 
     /** Mesas oficiales si existe prueba/mesas-asturias.csv; si no, estimadas desde las secciones. */
     private static List<MesaCsv> leerMesas() {
-        ClassPathResource oficiales = new ClassPathResource("prueba/mesas-asturias.csv");
+        return leerMesas(new ClassPathResource("prueba/mesas-asturias.csv"),
+                new ClassPathResource("prueba/secciones-asturias-2023.csv"));
+    }
+
+    static List<MesaCsv> leerMesas(ClassPathResource oficiales, ClassPathResource secciones) {
         List<MesaCsv> res = new ArrayList<>();
         if (oficiales.exists()) {
             for (String[] p : leerCsv(oficiales)) {
-                res.add(new MesaCsv(p[0], p[1], p[2], p[3], Integer.parseInt(p[4])));
+                res.add(new MesaCsv(p[0], p[1], p[2], p[3], Integer.parseInt(p[4]), p[5], vacioANulo(p[6]), vacioANulo(p[7])));
             }
             return res;
         }
-        for (String[] p : leerCsv(new ClassPathResource("prueba/secciones-asturias-2023.csv"))) {
+        for (String[] p : leerCsv(secciones)) {
             int censo = Integer.parseInt(p[3]);
             int n = mesasDe(censo);
             int base = censo / n;
             int resto = censo % n;
             for (int i = 0; i < n; i++) {
                 String letra = n == 1 ? "U" : String.valueOf((char) ('A' + i));
-                res.add(new MesaCsv(p[0], p[1], p[2], letra, base + (i < resto ? 1 : 0)));
+                res.add(new MesaCsv(p[0], p[1], p[2], letra, base + (i < resto ? 1 : 0), null, null, null));
             }
         }
         return res;
+    }
+
+    /** En el CSV oficial algunas mesas no traen dirección o localidad: se guardan como nulas. */
+    private static String vacioANulo(String s) {
+        return s == null || s.isBlank() ? null : s;
     }
 
     private static void exigirClave(String propiedad, String valor) {
@@ -171,10 +221,10 @@ public class DatosPrueba implements ApplicationRunner {
         }
     }
 
-    private static Map<String, Concejo> leerConcejos() {
-        Map<String, Concejo> res = new LinkedHashMap<>();
+    private static Map<String, FilaConcejo> leerConcejos() {
+        Map<String, FilaConcejo> res = new LinkedHashMap<>();
         for (String[] p : leerCsv(new ClassPathResource("prueba/concejos-asturias.csv"))) {
-            res.put(p[0], new Concejo(p[0], p[1], p[2], Integer.parseInt(p[3])));
+            res.put(p[0], new FilaConcejo(p[0], p[1], p[2], Integer.parseInt(p[3]), Integer.parseInt(p[4])));
         }
         return res;
     }
@@ -188,7 +238,7 @@ public class DatosPrueba implements ApplicationRunner {
             String linea;
             while ((linea = r.readLine()) != null) {
                 if (linea.isBlank()) continue;
-                res.add(linea.trim().split(";"));
+                res.add(linea.trim().split(";", -1));
             }
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo leer " + recurso.getPath(), e);

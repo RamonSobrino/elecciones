@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ETIQUETA_TIPO, Envio, MisMesas, TIPOS, TipoEnvio } from '../dominio/modelos';
+import { ETIQUETA_TIPO, Envio, horaDeTipo, horaSugerida, Mesa, MisMesas, TIPOS, TIPOS_PARTICIPACION, TipoEnvio } from '../dominio/modelos';
 import { ColaEnvios } from '../envios/cola-envios';
 import { ApiServidor } from '../nucleo/api-servidor';
 import { Sesion } from '../nucleo/sesion';
@@ -18,18 +18,29 @@ import { Sesion } from '../nucleo/sesion';
       @for (m of d.mesas; track m.codigo) {
         <section class="tarjeta">
           <h2>Mesa {{ m.codigo }}</h2>
-          <p>{{ m.colegio }} · {{ m.concejo }}</p>
+          <p><strong>{{ m.colegio }}</strong></p>
+          <p class="suave">
+            @if (m.localidad) { {{ m.localidad }} · }{{ m.concejo }}
+          </p>
+          @if (m.direccion) {
+            <p class="suave">{{ m.direccion }}</p>
+          }
           <p>Censo: <strong>{{ m.censo }}</strong></p>
           @for (t of tipos; track t) {
             <div class="fila-envio">
               <div>
-                <strong>{{ etiqueta[t] }}</strong>
+                <strong>{{ etiqueta[t] }}</strong>@if (sugerida(m.codigo) === t) { <span class="estado estado-pendiente"> · toca ahora</span> }
                 <div [class]="'estado estado-' + estado(m.codigo, t).clase">{{ estado(m.codigo, t).texto }}</div>
                 @for (motivo of estado(m.codigo, t).motivos; track motivo) {
                   <div class="error">{{ motivo }}</div>
                 }
               </div>
-              <a class="boton" [routerLink]="ruta(m.codigo, t)">{{ estado(m.codigo, t).clase === 'sin' ? 'Enviar' : 'Enviar de nuevo' }}</a>
+              @if (t === 'ESCRUTINIO_MUNICIPAL' && !tieneMunicipales(m)) {
+                <span class="aviso-local" role="status">Sin candidaturas municipales: actualiza.</span>
+                <button class="boton" disabled>Enviar</button>
+              } @else {
+                <a class="boton" [routerLink]="ruta(m.codigo, t)">{{ estado(m.codigo, t).clase === 'sin' ? 'Enviar' : 'Enviar de nuevo' }}</a>
+              }
             </div>
           }
         </section>
@@ -79,9 +90,20 @@ export class MiMesa {
     return { clase: 'pendiente', texto: 'Pendiente de enviar', motivos: [] };
   }
 
+  /** Participación que toca enviar ahora en esta mesa. */
+  protected sugerida(mesa: string): TipoEnvio {
+    const enviadas = TIPOS_PARTICIPACION.filter((t) => this.ultimos().has(`${mesa}|${t}`));
+    return `PARTICIPACION_${horaSugerida(new Date(), enviadas)}` as TipoEnvio;
+  }
+
+  protected tieneMunicipales(m: Mesa): boolean {
+    return (m.candidaturasMunicipales?.length ?? 0) > 0;
+  }
+
   protected ruta(mesa: string, tipo: TipoEnvio): string[] {
     if (tipo === 'ESCRUTINIO') return ['/mesa', mesa, 'escrutinio'];
-    return ['/mesa', mesa, 'participacion', tipo === 'PARTICIPACION_14' ? '14' : '18'];
+    if (tipo === 'ESCRUTINIO_MUNICIPAL') return ['/mesa', mesa, 'escrutinio-municipal'];
+    return ['/mesa', mesa, 'participacion', String(horaDeTipo(tipo))];
   }
 
   protected async cargar(): Promise<void> {

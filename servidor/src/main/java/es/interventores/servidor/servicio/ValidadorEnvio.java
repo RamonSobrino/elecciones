@@ -19,7 +19,7 @@ public class ValidadorEnvio {
             errores.add("Los votantes (%d) superan el censo de la mesa (%d).".formatted(e.votantes(), censo));
         }
 
-        if (e.tipo() != TipoEnvio.ESCRUTINIO) {
+        if (!e.tipo().esEscrutinio()) {
             boolean traeVotos = (e.votosCandidaturas() != null && !e.votosCandidaturas().isEmpty())
                     || e.votosBlancos() != null || e.votosNulos() != null;
             if (traeVotos) errores.add("Un dato de participación solo lleva el número de votantes.");

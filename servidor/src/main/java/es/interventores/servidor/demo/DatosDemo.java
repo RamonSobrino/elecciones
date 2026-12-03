@@ -1,6 +1,7 @@
 package es.interventores.servidor.demo;
 
 import es.interventores.servidor.dominio.*;
+import java.util.List;
 import es.interventores.servidor.seguridad.PropiedadesInterventores;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -19,17 +20,19 @@ public class DatosDemo implements ApplicationRunner {
     private final PropiedadesInterventores props;
     private final CircunscripcionRepository circunscripciones;
     private final MesaRepository mesas;
+    private final ConcejoRepository concejos;
     private final CandidaturaRepository candidaturas;
     private final InterventorRepository interventores;
     private final PasswordEncoder encoder;
     private final TransactionTemplate tx;
 
     public DatosDemo(PropiedadesInterventores props, CircunscripcionRepository circunscripciones, MesaRepository mesas,
-                     CandidaturaRepository candidaturas, InterventorRepository interventores,
+                     ConcejoRepository concejos, CandidaturaRepository candidaturas, InterventorRepository interventores,
                      PasswordEncoder encoder, TransactionTemplate tx) {
         this.props = props;
         this.circunscripciones = circunscripciones;
         this.mesas = mesas;
+        this.concejos = concejos;
         this.candidaturas = candidaturas;
         this.interventores = interventores;
         this.encoder = encoder;
@@ -45,6 +48,10 @@ public class DatosDemo implements ApplicationRunner {
             Circunscripcion occidental = circunscripciones.save(new Circunscripcion("Occidental", 6));
             circunscripciones.save(new Circunscripcion("Oriental", 5));
 
+            List<Concejo> cjs = List.of(concejos.save(new Concejo("33044", "Oviedo", 21)),
+                    concejos.save(new Concejo("33024", "Gijón", 21)),
+                    concejos.save(new Concejo("33076", "Valdés", 21)));
+
             Mesa m1 = mesas.save(new Mesa("33-044-01-001-A", "Oviedo", central, "Colegio de ejemplo de Oviedo", 500));
             Mesa m2 = mesas.save(new Mesa("33-024-02-003-B", "Gijón", central, "Colegio de ejemplo de Gijón", 480));
             mesas.save(new Mesa("33-076-01-001-A", "Valdés", occidental, "Colegio de ejemplo de Valdés", 300));
@@ -52,6 +59,13 @@ public class DatosDemo implements ApplicationRunner {
             candidaturas.save(new Candidatura("PARTIDO-A", "Partido A (ficticio)", 1));
             candidaturas.save(new Candidatura("PARTIDO-B", "Partido B (ficticio)", 2));
             candidaturas.save(new Candidatura("PARTIDO-C", "Partido C (ficticio)", 3));
+
+            // Candidaturas municipales ficticias, propias de cada concejo.
+            for (Concejo c : cjs) {
+                candidaturas.save(new Candidatura("PARTIDO-A", "Partido A (ficticio)", 1, c));
+                candidaturas.save(new Candidatura("PARTIDO-B", "Partido B (ficticio)", 2, c));
+                candidaturas.save(new Candidatura("LOCAL-X", "Agrupación local de " + c.getNombre() + " (ficticia)", 3, c));
+            }
 
             interventores.save(new Interventor("coordinacion", "Coordinación", "600000000",
                     encoder.encode("cambiar-esto"), true));

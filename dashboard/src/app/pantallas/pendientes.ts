@@ -4,9 +4,12 @@ import { environment } from '../../environments/environment';
 import { MesaPendiente, TipoPendiente } from '../modelo';
 
 const TIPOS: { valor: TipoPendiente; texto: string }[] = [
+  { valor: 'PARTICIPACION_12', texto: 'Participación 12 h' },
   { valor: 'PARTICIPACION_14', texto: 'Participación 14 h' },
+  { valor: 'PARTICIPACION_16', texto: 'Participación 16 h' },
   { valor: 'PARTICIPACION_18', texto: 'Participación 18 h' },
-  { valor: 'ESCRUTINIO', texto: 'Escrutinio' },
+  { valor: 'ESCRUTINIO', texto: 'Escrutinio autonómico' },
+  { valor: 'ESCRUTINIO_MUNICIPAL', texto: 'Escrutinio municipal' },
 ];
 
 @Component({
@@ -37,7 +40,10 @@ const TIPOS: { valor: TipoPendiente; texto: string }[] = [
             <ul class="pendientes">
               @for (m of g.mesas; track m.codigo) {
                 <li>
-                  <div class="mesa-id"><span class="codigo">{{ m.codigo }}</span><span class="suave">{{ m.colegio }}</span></div>
+                  <div class="mesa-id">
+                    <span class="codigo">{{ m.codigo }}</span>
+                    <span class="local">{{ m.colegio }}@if (m.localidad) { <small class="suave">{{ m.localidad }}</small> }</span>
+                  </div>
                   <div class="interventores">
                     @for (i of m.interventores; track $index) {
                       <span>{{ i.nombre }}

@@ -69,3 +69,6 @@ input:focus, textarea:focus { outline: 3px solid var(--primario); }
   a.activo { background: var(--primario); color: #fff; }
 }
 .insignia { background: var(--error); color: #fff; border-radius: 999px; padding: 1px 9px; margin-left: 6px; font-size: 0.9rem; }
+.horas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0; }
+.horas .boton { margin: 0; padding-inline: 0; }
+.horas .boton.activa { background: var(--primario); color: #fff; }

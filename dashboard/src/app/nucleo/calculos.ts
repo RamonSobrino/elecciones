@@ -1,4 +1,4 @@
-import { Bloque, Candidatura, Mesa, TipoPendiente } from '../modelo';
+import { Bloque, Candidatura, HORAS, HoraParticipacion, Mesa, TipoPendiente } from '../modelo';
 
 const formatoEntero = new Intl.NumberFormat('es-ES');
 
@@ -37,6 +37,17 @@ export function progresoEscrutinio(b: Bloque): Progreso {
   };
 }
 
+/** Avance del escrutinio municipal de un ámbito (Asturias, circunscripción o concejo). */
+export function progresoMunicipal(b: Bloque): Progreso {
+  const mesas = b.mesasEscrutadasMunicipal ?? 0;
+  return {
+    mesas,
+    mesasTotal: b.mesas,
+    pctMesas: porcentaje(mesas, b.mesas),
+    pctCenso: porcentaje(b.censoEscrutadoMunicipal ?? 0, b.censo),
+  };
+}
+
 export interface ParticipacionHora {
   /** Porcentaje de votantes sobre el censo de las mesas que han comunicado; null si ninguna lo ha hecho. */
   pct: number | null;
@@ -44,11 +55,28 @@ export interface ParticipacionHora {
   mesasTotal: number;
 }
 
-export function participacion(b: Bloque, hora: 14 | 18): ParticipacionHora {
-  const votantes = hora === 14 ? b.votantes14 : b.votantes18;
-  const censo = hora === 14 ? b.censo14 : b.censo18;
-  const mesas = hora === 14 ? b.mesas14 : b.mesas18;
+export function participacion(b: Bloque, hora: HoraParticipacion): ParticipacionHora {
+  const votantes = (hora === 12 ? b.votantes12 : hora === 14 ? b.votantes14 : hora === 16 ? b.votantes16 : b.votantes18) ?? 0;
+  const censo = (hora === 12 ? b.censo12 : hora === 14 ? b.censo14 : hora === 16 ? b.censo16 : b.censo18) ?? 0;
+  const mesas = (hora === 12 ? b.mesas12 : hora === 14 ? b.mesas14 : hora === 16 ? b.mesas16 : b.mesas18) ?? 0;
   return { pct: censo > 0 ? (100 * votantes) / censo : null, mesas, mesasTotal: b.mesas };
+}
+
+/** Participación de las cuatro horas, en orden. */
+export function participaciones(b: Bloque): { hora: HoraParticipacion; datos: ParticipacionHora }[] {
+  return HORAS.map((hora) => ({ hora, datos: participacion(b, hora) }));
+}
+
+/** La última hora con datos (la más tardía con porcentaje), o null si ninguna. */
+export function ultimaParticipacion(b: Bloque): { hora: HoraParticipacion; pct: number } | null {
+  const con = participaciones(b).filter((p) => p.datos.pct !== null);
+  const u = con[con.length - 1];
+  return u ? { hora: u.hora, pct: u.datos.pct as number } : null;
+}
+
+/** Valor de participación de una mesa a una hora (null si no lo ha comunicado). */
+export function participacionMesa(m: Mesa, hora: HoraParticipacion): number | null {
+  return (hora === 12 ? m.p12 : hora === 14 ? m.p14 : hora === 16 ? m.p16 : m.p18) ?? null;
 }
 
 export interface FilaResultado {
@@ -86,12 +114,18 @@ export function masVotada(b: Bloque): { siglas: string; votos: number; pct: numb
 /** ¿Falta el dato de este tipo en la mesa? */
 export function estaPendiente(m: Mesa, tipo: TipoPendiente): boolean {
   switch (tipo) {
+    case 'PARTICIPACION_12':
+      return m.p12 == null;
     case 'PARTICIPACION_14':
       return m.p14 == null;
+    case 'PARTICIPACION_16':
+      return m.p16 == null;
     case 'PARTICIPACION_18':
       return m.p18 == null;
     case 'ESCRUTINIO':
       return m.escrutinio == null;
+    case 'ESCRUTINIO_MUNICIPAL':
+      return m.escrutinioMunicipal == null;
   }
 }
 

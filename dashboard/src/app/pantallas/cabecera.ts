@@ -1,5 +1,5 @@
 import { Component, computed, inject, output } from '@angular/core';
-import { formatoNumero, formatoPorcentaje, horaLocal, participacion, progresoEscrutinio } from '../nucleo/calculos';
+import { formatoNumero, formatoPorcentaje, horaLocal, participaciones, progresoEscrutinio, progresoMunicipal } from '../nucleo/calculos';
 import { PanelServicio } from '../nucleo/panel.servicio';
 import { Sesion } from '../nucleo/sesion';
 
@@ -15,19 +15,23 @@ import { Sesion } from '../nucleo/sesion';
       @if (datos(); as d) {
         <div class="indicadores">
           <div class="indicador">
-            <span class="indicador-nombre">Escrutado</span>
+            <span class="indicador-nombre">Escrutado autonómico</span>
             <strong class="indicador-valor">{{ d.pctMesas }}</strong>
             <span class="indicador-detalle">{{ d.mesasTexto }} mesas · {{ d.pctCenso }} del censo</span>
           </div>
           <div class="indicador">
-            <span class="indicador-nombre">Participación 14 h</span>
-            <strong class="indicador-valor">{{ d.p14 }}</strong>
-            <span class="indicador-detalle">{{ d.p14mesas }}</span>
+            <span class="indicador-nombre">Municipal</span>
+            <strong class="indicador-valor">{{ d.pctMunicipal }}</strong>
+            <span class="indicador-detalle">{{ d.mesasMunicipalTexto }} mesas · {{ d.pctCensoMunicipal }} del censo</span>
           </div>
-          <div class="indicador">
-            <span class="indicador-nombre">Participación 18 h</span>
-            <strong class="indicador-valor">{{ d.p18 }}</strong>
-            <span class="indicador-detalle">{{ d.p18mesas }}</span>
+          <div class="participaciones">
+            @for (h of d.horas; track h.hora) {
+              <div class="indicador">
+                <span class="indicador-nombre">Participación {{ h.hora }} h</span>
+                <strong class="indicador-valor">{{ h.pct }}</strong>
+                <span class="indicador-detalle">{{ h.mesas }}</span>
+              </div>
+            }
           </div>
         </div>
       }
@@ -71,17 +75,20 @@ export class Cabecera {
     const a = this.panel.panel()?.asturias;
     if (!a) return null;
     const p = progresoEscrutinio(a);
-    const p14 = participacion(a, 14);
-    const p18 = participacion(a, 18);
+    const mun = progresoMunicipal(a);
     const texto = (v: number | null) => (v === null ? '—' : formatoPorcentaje(v));
     return {
       pctMesas: formatoPorcentaje(p.pctMesas),
       pctCenso: formatoPorcentaje(p.pctCenso),
       mesasTexto: `${formatoNumero(p.mesas)} de ${formatoNumero(p.mesasTotal)}`,
-      p14: texto(p14.pct),
-      p14mesas: `${formatoNumero(p14.mesas)} de ${formatoNumero(p14.mesasTotal)} mesas`,
-      p18: texto(p18.pct),
-      p18mesas: `${formatoNumero(p18.mesas)} de ${formatoNumero(p18.mesasTotal)} mesas`,
+      pctMunicipal: formatoPorcentaje(mun.pctMesas),
+      pctCensoMunicipal: formatoPorcentaje(mun.pctCenso),
+      mesasMunicipalTexto: `${formatoNumero(mun.mesas)} de ${formatoNumero(mun.mesasTotal)}`,
+      horas: participaciones(a).map((h) => ({
+        hora: h.hora,
+        pct: texto(h.datos.pct),
+        mesas: `${formatoNumero(h.datos.mesas)} de ${formatoNumero(h.datos.mesasTotal)} mesas`,
+      })),
     };
   });
 }
