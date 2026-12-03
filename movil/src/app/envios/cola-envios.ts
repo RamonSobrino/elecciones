@@ -2,6 +2,7 @@ import { Injectable, InjectionToken, computed, inject, signal } from '@angular/c
 import { DatosEnvio, Envio } from '../dominio/modelos';
 import { ALMACEN_ENVIOS } from './almacen-envios';
 import { CANAL_ENVIO } from './canal-envio';
+import { nuevoUuid } from '../nucleo/uuid';
 
 /** Reloj inyectable (ms desde 1970) para poder probar la espera exponencial. */
 export const RELOJ = new InjectionToken<() => number>('RELOJ', { providedIn: 'root', factory: () => () => Date.now() });
@@ -45,7 +46,7 @@ export class ColaEnvios {
     const existentes = await this.almacen.listar();
     const envio: Envio = {
       ...datos,
-      uuidCliente: crypto.randomUUID(),
+      uuidCliente: nuevoUuid(),
       creadoEnMovil: new Date(this.ahora()).toISOString(),
       secuencia: existentes.reduce((m, e) => Math.max(m, e.secuencia), 0) + 1,
       estado: 'pendiente',
