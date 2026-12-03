@@ -138,6 +138,8 @@ export const HORAS: HoraParticipacion[] = [12, 14, 16, 18];
 export interface InterventorPendiente {
   nombre: string;
   telefono: string;
+  /** INTERVENTOR o APODERADO (los servidores antiguos no lo mandan: se trata como interventor). */
+  perfil?: 'INTERVENTOR' | 'APODERADO';
 }
 
 export interface MesaPendiente {

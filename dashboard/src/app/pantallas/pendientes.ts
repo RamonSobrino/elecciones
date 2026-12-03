@@ -47,7 +47,7 @@ const TIPOS: { valor: TipoPendiente; texto: string }[] = [
                   </div>
                   <div class="interventores">
                     @for (i of m.interventores; track $index) {
-                      <span>{{ i.nombre }}
+                      <span>{{ i.nombre }}@if (i.perfil === 'APODERADO') { <span class="etiqueta perfil apoderado" title="Apoderado: puede enviar datos de todas las mesas del concejo">apoderado</span> }
                         @if (i.telefono) { <a [href]="'tel:' + i.telefono">{{ i.telefono }}</a> }
                       </span>
                     } @empty {

@@ -9,14 +9,15 @@ import { Edicion } from './pantallas/edicion';
 import { Entrada } from './pantallas/entrada';
 import { Hemiciclo } from './pantallas/hemiciclo';
 import { Pendientes } from './pantallas/pendientes';
+import { Usuarios } from './pantallas/usuarios';
 import { Resultados } from './pantallas/resultados';
 import { Tarjetas } from './pantallas/tarjetas';
 
-type Seccion = 'resultados' | 'mesas' | 'ayuntamientos' | 'pendientes';
+type Seccion = 'resultados' | 'mesas' | 'ayuntamientos' | 'pendientes' | 'usuarios';
 
 @Component({
   selector: 'app-root',
-  imports: [Entrada, Cabecera, Hemiciclo, Tarjetas, Resultados, Arbol, Ayuntamientos, Pendientes, Edicion],
+  imports: [Entrada, Cabecera, Hemiciclo, Tarjetas, Resultados, Arbol, Ayuntamientos, Pendientes, Usuarios, Edicion],
   template: `
     @if (!sesion.activa()) {
       <app-entrada />
@@ -27,12 +28,15 @@ type Seccion = 'resultados' | 'mesas' | 'ayuntamientos' | 'pendientes';
         <button type="button" role="tab" [attr.aria-selected]="seccion() === 'mesas'" [class.activa]="seccion() === 'mesas'" (click)="seccion.set('mesas')">Mesas</button>
         <button type="button" role="tab" [attr.aria-selected]="seccion() === 'ayuntamientos'" [class.activa]="seccion() === 'ayuntamientos'" (click)="seccion.set('ayuntamientos')">Ayuntamientos</button>
         <button type="button" role="tab" [attr.aria-selected]="seccion() === 'pendientes'" [class.activa]="seccion() === 'pendientes'" (click)="seccion.set('pendientes')">Pendientes</button>
+        <button type="button" role="tab" [attr.aria-selected]="seccion() === 'usuarios'" [class.activa]="seccion() === 'usuarios'" (click)="seccion.set('usuarios')">Usuarios</button>
       </nav>
       <main class="contenido">
         @if (panel.errorCarga()) {
           <p class="aviso" role="alert">{{ panel.errorCarga() }}</p>
         }
-        @if (panel.panel(); as p) {
+        @if (seccion() === 'usuarios') {
+          <app-usuarios />
+        } @else if (panel.panel(); as p) {
           @switch (seccion()) {
             @case ('resultados') {
               <div class="rejilla-principal">
