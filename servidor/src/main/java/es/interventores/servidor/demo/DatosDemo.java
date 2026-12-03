@@ -4,11 +4,16 @@ import es.interventores.servidor.dominio.*;
 import es.interventores.servidor.seguridad.PropiedadesInterventores;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Crea datos de ejemplo al arrancar, solo con interventores.datos-demo=true y la base vacía. */
+/**
+ * Crea datos de ejemplo al arrancar, solo con interventores.datos-demo=true y la base vacía.
+ * Se ejecuta antes que {@link DatosPrueba}: si ambos están activos, gana este y DatosPrueba no hace nada.
+ */
+@Order(1)
 @Component
 public class DatosDemo implements ApplicationRunner {
     private final PropiedadesInterventores props;

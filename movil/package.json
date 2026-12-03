@@ -8,6 +8,7 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test --no-watch --no-progress",
     "sync": "ng build && cap sync android",
+    "build:prueba": "ng build --configuration prueba",
     "build:dev": "ng build --configuration development",
     "sync:dev": "ng build --configuration development && CAP_DEV=1 cap sync android"
   },

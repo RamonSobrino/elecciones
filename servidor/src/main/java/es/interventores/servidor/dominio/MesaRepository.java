@@ -14,4 +14,8 @@ public interface MesaRepository extends JpaRepository<Mesa, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from Mesa m where m.codigo = ?1")
     Optional<Mesa> findByCodigoParaActualizar(String codigo);
+
+    /** Todas las mesas con su circunscripción en una sola consulta. */
+    @Query("select m from Mesa m join fetch m.circunscripcion")
+    List<Mesa> todasConCircunscripcion();
 }

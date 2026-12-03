@@ -1,0 +1,113 @@
+import { HttpClient } from '@angular/common/http';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { environment } from '../../environments/environment';
+import { MesaPendiente, TipoPendiente } from '../modelo';
+
+const TIPOS: { valor: TipoPendiente; texto: string }[] = [
+  { valor: 'PARTICIPACION_14', texto: 'Participación 14 h' },
+  { valor: 'PARTICIPACION_18', texto: 'Participación 18 h' },
+  { valor: 'ESCRUTINIO', texto: 'Escrutinio' },
+];
+
+@Component({
+  selector: 'app-pendientes',
+  template: `
+    <section class="tarjeta">
+      <div class="herramientas">
+        <div class="pestanas pequenas" role="tablist" aria-label="Tipo de dato pendiente">
+          @for (t of tipos; track t.valor) {
+            <button type="button" role="tab" [attr.aria-selected]="tipo() === t.valor" [class.activa]="tipo() === t.valor" (click)="elegir(t.valor)">
+              {{ t.texto }}
+            </button>
+          }
+        </div>
+        <button class="boton" type="button" (click)="cargar()" [disabled]="cargando()">
+          {{ cargando() ? 'Actualizando…' : 'Actualizar' }}
+        </button>
+      </div>
+
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+      @if (lista(); as l) {
+        <p class="suave">{{ l.length }} mesas sin dato de «{{ nombreTipo() }}» en {{ grupos().length }} concejos.</p>
+        @for (g of grupos(); track g.concejo) {
+          <details class="grupo" open>
+            <summary><strong>{{ g.concejo }}</strong> <span class="insignia">{{ g.mesas.length }}</span></summary>
+            <ul class="pendientes">
+              @for (m of g.mesas; track m.codigo) {
+                <li>
+                  <div class="mesa-id"><span class="codigo">{{ m.codigo }}</span><span class="suave">{{ m.colegio }}</span></div>
+                  <div class="interventores">
+                    @for (i of m.interventores; track $index) {
+                      <span>{{ i.nombre }}
+                        @if (i.telefono) { <a [href]="'tel:' + i.telefono">{{ i.telefono }}</a> }
+                      </span>
+                    } @empty {
+                      <span class="suave">Sin interventores asignados</span>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          </details>
+        } @empty {
+          <p class="ok-texto">No queda ninguna mesa pendiente.</p>
+        }
+      }
+    </section>
+  `,
+})
+export class Pendientes implements OnInit {
+  private readonly http = inject(HttpClient);
+
+  protected readonly tipos = TIPOS;
+  protected readonly tipo = signal<TipoPendiente>('PARTICIPACION_14');
+  protected readonly lista = signal<MesaPendiente[] | null>(null);
+  protected readonly cargando = signal(false);
+  protected readonly error = signal<string | null>(null);
+  private peticion = 0;
+
+  protected readonly nombreTipo = computed(() => TIPOS.find((t) => t.valor === this.tipo())?.texto ?? '');
+
+  protected readonly grupos = computed(() => {
+    const porConcejo = new Map<string, MesaPendiente[]>();
+    for (const m of this.lista() ?? []) {
+      const l = porConcejo.get(m.concejo) ?? [];
+      l.push(m);
+      porConcejo.set(m.concejo, l);
+    }
+    return [...porConcejo.entries()]
+      .sort(([a], [b]) => a.localeCompare(b, 'es'))
+      .map(([concejo, mesas]) => ({ concejo, mesas: mesas.sort((a, b) => a.codigo.localeCompare(b.codigo)) }));
+  });
+
+  ngOnInit(): void {
+    this.cargar();
+  }
+
+  protected elegir(t: TipoPendiente): void {
+    this.tipo.set(t);
+    this.cargar();
+  }
+
+  protected cargar(): void {
+    const id = ++this.peticion;
+    this.cargando.set(true);
+    this.error.set(null);
+    this.http
+      .get<MesaPendiente[]>(`${environment.urlApi}/coordinacion/mesas-pendientes`, { params: { tipo: this.tipo() } })
+      .subscribe({
+        next: (l) => {
+          if (id !== this.peticion) return;
+          this.lista.set(l);
+          this.cargando.set(false);
+        },
+        error: () => {
+          if (id !== this.peticion) return;
+          this.cargando.set(false);
+          this.error.set('No se pudo cargar la lista de pendientes.');
+        },
+      });
+  }
+}
