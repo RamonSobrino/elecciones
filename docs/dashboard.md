@@ -84,9 +84,10 @@ concejo sin candidaturas municipales, da 422.
         "censo": 352,
         "p12": 40, "p14": 80, "p16": 120, "p18": null,   // votantes o null si no ha llegado
         "escrutinio": {"votantes": 540, "blancos": 5, "nulos": 3, "votos": {"PSOE": 200}, "version": 1,
-                       "recibidoEn": "..."},  // autonómico, o null
+                       "recibidoEn": "...", "porCoordinacion": false},  // autonómico, o null
         "escrutinioMunicipal": {"votantes": 538, "blancos": 4, "nulos": 3, "votos": {"PSOE": 190, "AV": 40},
-                                "version": 1, "recibidoEn": "..."}   // mismo formato, con siglas municipales; o null
+                                "version": 1, "recibidoEn": "...", "porCoordinacion": false},  // mismo formato, con siglas municipales; o null
+        "fijadosPorCoordinacion": ["PARTICIPACION_12", "ESCRUTINIO"]   // tipos cuyo dato vigente puso coordinación; [] si ninguno
       }]
     }]
   }]
@@ -131,9 +132,34 @@ instancias (cada una calcula el suyo). Ver `docs/rendimiento.md`.
 - `GET /coordinacion/mesas-pendientes?tipo=PARTICIPACION_12|PARTICIPACION_14|PARTICIPACION_16|PARTICIPACION_18|ESCRUTINIO|ESCRUTINIO_MUNICIPAL`:
   mesas sin dato (con `codigo`, `concejo`, `colegio`, `localidad`) y teléfono de sus interventores.
 - `GET /mis-mesas` (app móvil): cada mesa lleva también `localidad`, `direccion` y `candidaturasMunicipales`
-  (`[{siglas, nombre, orden}]` de su concejo); `candidaturas` sigue siendo la lista autonómica.
+  (`[{siglas, nombre, orden}]` de su concejo); `candidaturas` sigue siendo la lista autonómica. Además lleva
+  `bloqueados` (tipos fijados por coordinación, p. ej. `["PARTICIPACION_14", "ESCRUTINIO"]`; `[]` si ninguno) y
+  `datosCoordinacion`: `{"<TIPO>": {votantes, votosBlancos, votosNulos, votosCandidaturas: {siglas: n}}}` con los
+  valores que puso coordinación (`{}` si ninguno).
 - `GET /resultados`: cada mesa lleva `participacion12`, `participacion14`, `participacion16` y `participacion18`,
   `votantesEscrutinio` y `votantesEscrutinioMunicipal`. Los totales y escaños son los autonómicos.
+
+## Edición por coordinación
+
+Coordinación puede introducir o corregir desde el dashboard cualquier dato de una mesa (participación 12/14/16/18 h,
+escrutinio autonómico o municipal) cuando el interventor no puede. Lo envía por el mismo `POST /envios` con su token
+(el dashboard genera el `uuidCliente`, `creadoEnMovil` y, opcional, `observaciones` con el motivo) y pasa las mismas
+validaciones que un envío de interventor.
+
+**Regla de bloqueo.** Un dato (mesa, tipo) está *fijado por coordinación* si su envío vigente (el de versión más alta)
+lo hizo un usuario de coordinación. Mientras lo esté:
+
+- Un interventor que intente enviar ese mismo (mesa, tipo) recibe `409` con
+  `{"errores": ["Este dato lo ha introducido coordinación y ya no se puede modificar desde la app."]}`.
+- Los demás tipos de esa mesa siguen abiertos para el interventor.
+- Coordinación puede volver a corregirlo cuantas veces quiera (cada envío sube la versión).
+- La comprobación se repite al guardar, bajo el bloqueo de la mesa: si el envío del interventor se aceptó antes de
+  que llegara el de coordinación y se procesa después, queda `RECHAZADO` sin reintentos y
+  `GET /envios/{uuid}/estado` devuelve ese mensaje en `motivo`.
+- Un reintento idempotente de un `uuidCliente` ya guardado sigue devolviendo lo guardado (200), no es un cambio.
+
+El panel marca los datos fijados (`fijadosPorCoordinacion`, `porCoordinacion`) y `GET /mis-mesas` los expone
+(`bloqueados`, `datosCoordinacion`) para que la app los muestre en solo lectura.
 
 ## Web (`dashboard/`, Angular)
 

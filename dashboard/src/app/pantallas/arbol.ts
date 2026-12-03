@@ -1,4 +1,5 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { Candidatura, HORAS, HoraParticipacion, Circunscripcion, ConcejoApi, Mesa, TipoPendiente } from '../modelo';
 import {
   estaPendiente,
@@ -12,6 +13,8 @@ import {
   ultimaParticipacion,
 } from '../nucleo/calculos';
 import { colorCandidatura } from '../nucleo/colores';
+import { fijadoPorCoordinacion } from '../nucleo/edicion';
+import { EdicionServicio } from '../nucleo/edicion.servicio';
 
 /** ¿La mesa coincide con el texto buscado (ya normalizado)? Por código, local o localidad. */
 function coincideMesa(m: Mesa, q: string): boolean {
@@ -24,6 +27,9 @@ interface FilaMesa {
   localidad: string;
   censo: string;
   horas: (string | null)[];
+  fijados: boolean[];
+  fijadoEsc: boolean;
+  fijadoMun: boolean;
   escrutinio: string | null;
   municipal: string | null;
   votos: string[];
@@ -45,6 +51,7 @@ interface FilaConcejo {
 
 @Component({
   selector: 'app-arbol',
+  imports: [NgTemplateOutlet],
   template: `
     <section class="tarjeta">
       <div class="herramientas">
@@ -119,17 +126,32 @@ interface FilaConcejo {
                     <tbody>
                       @for (m of mesas; track m.codigo) {
                         <tr>
-                          <td class="codigo">{{ m.codigo }}</td>
+                          <td class="codigo">
+                            {{ m.codigo }}
+                            <button type="button" class="boton mini" (click)="editar(m.codigo)" [attr.aria-label]="'Editar datos de la mesa ' + m.codigo">Editar datos</button>
+                          </td>
                           <td class="local">
                             {{ m.colegio }}
                             @if (m.localidad) { <small class="suave">{{ m.localidad }}</small> }
                           </td>
                           <td class="num">{{ m.censo }}</td>
                           @for (h of m.horas; track $index) {
-                            <td><span class="chip" [class.si]="h !== null">{{ h ?? '—' }}</span></td>
+                            <td>
+                              <span class="chip" [class.si]="h !== null" [class.fijado]="m.fijados[$index]">
+                                @if (m.fijados[$index]) { <ng-container *ngTemplateOutlet="candado" /> }{{ h ?? '—' }}
+                              </span>
+                            </td>
                           }
-                          <td><span class="chip" [class.si]="m.escrutinio !== null">{{ m.escrutinio ?? '—' }}</span></td>
-                          <td><span class="chip" [class.si]="m.municipal !== null">{{ m.municipal ?? '—' }}</span></td>
+                          <td>
+                            <span class="chip" [class.si]="m.escrutinio !== null" [class.fijado]="m.fijadoEsc">
+                              @if (m.fijadoEsc) { <ng-container *ngTemplateOutlet="candado" /> }{{ m.escrutinio ?? '—' }}
+                            </span>
+                          </td>
+                          <td>
+                            <span class="chip" [class.si]="m.municipal !== null" [class.fijado]="m.fijadoMun">
+                              @if (m.fijadoMun) { <ng-container *ngTemplateOutlet="candado" /> }{{ m.municipal ?? '—' }}
+                            </span>
+                          </td>
                           @for (v of m.votos; track $index) {
                             <td class="num">{{ v }}</td>
                           }
@@ -147,13 +169,19 @@ interface FilaConcejo {
           }
         </div>
       }
+      <p class="suave leyenda-candado"><span aria-hidden="true">🔒</span> = dato introducido por coordinación (el interventor ya no puede modificarlo).</p>
     </section>
+
+    <ng-template #candado>
+      <span class="candado" title="Introducido por coordinación: el interventor ya no puede modificarlo" role="img" aria-label="Introducido por coordinación">🔒<span class="candado-texto">coord.</span></span>
+    </ng-template>
   `,
 })
 export class Arbol {
   readonly circunscripciones = input.required<Circunscripcion[]>();
   readonly candidaturas = input.required<Candidatura[]>();
 
+  private readonly edicion = inject(EdicionServicio);
   protected readonly horas = HORAS;
   protected readonly busqueda = signal('');
   protected readonly filtro = signal<TipoPendiente | ''>('');
@@ -194,6 +222,10 @@ export class Arbol {
       };
     });
   });
+
+  protected editar(codigo: string): void {
+    this.edicion.abrir(codigo);
+  }
 
   protected alternar(clave: string): void {
     this.abiertos.update((s) => {
@@ -251,6 +283,9 @@ export class Arbol {
         const v = participacionMesa(m, h);
         return v === null ? null : formatoNumero(v);
       }),
+      fijados: HORAS.map((h) => fijadoPorCoordinacion(m, `PARTICIPACION_${h}`)),
+      fijadoEsc: fijadoPorCoordinacion(m, 'ESCRUTINIO'),
+      fijadoMun: fijadoPorCoordinacion(m, 'ESCRUTINIO_MUNICIPAL'),
       escrutinio: m.escrutinio ? formatoNumero(m.escrutinio.votantes) : null,
       municipal: m.escrutinioMunicipal ? formatoNumero(m.escrutinioMunicipal.votantes) : null,
       votos: siglas.map((s) => (m.escrutinio ? formatoNumero(votos[s] ?? 0) : '')),

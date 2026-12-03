@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Network } from '@capacitor/network';
+import { ApiServidor } from '../nucleo/api-servidor';
 import { ColaEnvios } from './cola-envios';
 
 const PERIODO_MS = 60_000;
@@ -10,6 +11,7 @@ const PERIODO_MS = 60_000;
 @Injectable({ providedIn: 'root' })
 export class DisparadoresCola {
   private readonly cola = inject(ColaEnvios);
+  private readonly api = inject(ApiServidor);
   /** Hay conexión según el sistema (no garantiza que el servidor responda). */
   readonly enLinea = signal(true);
   private arrancado = false;
@@ -47,15 +49,22 @@ export class DisparadoresCola {
 
     if (Capacitor.isNativePlatform()) {
       await App.addListener('appStateChange', (estado) => {
-        if (estado.isActive) void this.cola.procesar();
+        if (estado.isActive) {
+          void this.cola.procesar();
+          void this.api.refrescar();
+        }
       });
     } else {
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') void this.cola.procesar();
+        if (document.visibilityState === 'visible') {
+          void this.cola.procesar();
+          void this.api.refrescar();
+        }
       });
     }
 
     setInterval(() => void this.cola.procesar(), PERIODO_MS);
     void this.cola.procesar();
+    void this.api.refrescar();
   }
 }

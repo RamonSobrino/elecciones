@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ETIQUETA_TIPO, Envio, horaDeTipo, horaSugerida, Mesa, MisMesas, TIPOS, TIPOS_PARTICIPACION, TipoEnvio } from '../dominio/modelos';
+import { AVISO_COORDINACION, estaBloqueado, ETIQUETA_TIPO, Envio, horaDeTipo, horaSugerida, Mesa, TIPOS, TIPOS_PARTICIPACION, TipoEnvio } from '../dominio/modelos';
 import { ColaEnvios } from '../envios/cola-envios';
 import { ApiServidor } from '../nucleo/api-servidor';
 import { Sesion } from '../nucleo/sesion';
@@ -29,13 +29,16 @@ import { Sesion } from '../nucleo/sesion';
           @for (t of tipos; track t) {
             <div class="fila-envio">
               <div>
-                <strong>{{ etiqueta[t] }}</strong>@if (sugerida(m.codigo) === t) { <span class="estado estado-pendiente"> · toca ahora</span> }
+                <strong>{{ etiqueta[t] }}</strong>@if (bloqueado(m, t)) { <span [title]="avisoCoordinacion"> 🔒</span> }@if (sugerida(m.codigo) === t) { <span class="estado estado-pendiente"> · toca ahora</span> }
                 <div [class]="'estado estado-' + estado(m.codigo, t).clase">{{ estado(m.codigo, t).texto }}</div>
                 @for (motivo of estado(m.codigo, t).motivos; track motivo) {
                   <div class="error">{{ motivo }}</div>
                 }
               </div>
-              @if (t === 'ESCRUTINIO_MUNICIPAL' && !tieneMunicipales(m)) {
+              @if (bloqueado(m, t)) {
+                <span class="aviso-local" role="status">Coordinación</span>
+                <a class="boton secundario" [routerLink]="ruta(m.codigo, t)">Ver</a>
+              } @else if (t === 'ESCRUTINIO_MUNICIPAL' && !tieneMunicipales(m)) {
                 <span class="aviso-local" role="status">Sin candidaturas municipales: actualiza.</span>
                 <button class="boton" disabled>Enviar</button>
               } @else {
@@ -65,7 +68,8 @@ export class MiMesa {
 
   protected readonly tipos = TIPOS;
   protected readonly etiqueta = ETIQUETA_TIPO;
-  protected readonly datos = signal<MisMesas | null>(this.api.misMesasGuardadas());
+  protected readonly avisoCoordinacion = AVISO_COORDINACION;
+  protected readonly datos = this.api.mesas;
   protected readonly cargando = signal(false);
   protected readonly aviso = signal('');
   protected readonly avisoSalir = signal('');
@@ -96,6 +100,10 @@ export class MiMesa {
     return `PARTICIPACION_${horaSugerida(new Date(), enviadas)}` as TipoEnvio;
   }
 
+  protected bloqueado(m: Mesa, t: TipoEnvio): boolean {
+    return estaBloqueado(m, t);
+  }
+
   protected tieneMunicipales(m: Mesa): boolean {
     return (m.candidaturasMunicipales?.length ?? 0) > 0;
   }
@@ -110,7 +118,7 @@ export class MiMesa {
     this.cargando.set(true);
     this.aviso.set('');
     try {
-      this.datos.set(await this.api.misMesas());
+      await this.api.misMesas();
     } catch (e) {
       const estado = (e as { estado?: number }).estado;
       if (estado === 401) {

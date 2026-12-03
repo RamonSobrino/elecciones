@@ -16,7 +16,12 @@ public final class Dtos {
     public record LoginSalida(String token, String nombre, boolean coordinacion) {}
 
     public record MesaSalida(String codigo, String concejo, String circunscripcion, String colegio, int censo,
-                            String localidad, String direccion, List<CandidaturaSalida> candidaturasMunicipales) {}
+                            String localidad, String direccion, List<CandidaturaSalida> candidaturasMunicipales,
+                            List<String> bloqueados, Map<String, DatoCoordinacion> datosCoordinacion) {}
+
+    /** Valores que puso coordinación para un tipo de una mesa (la app los muestra en solo lectura). */
+    public record DatoCoordinacion(int votantes, Integer votosBlancos, Integer votosNulos,
+                                   Map<String, Integer> votosCandidaturas) {}
 
     public record CandidaturaSalida(String siglas, String nombre, int orden) {}
 

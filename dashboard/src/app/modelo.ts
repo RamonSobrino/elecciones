@@ -44,6 +44,8 @@ export interface Escrutinio {
   votos: Record<string, number>;
   version?: number;
   recibidoEn?: string;
+  /** El dato lo fijó coordinación (el interventor ya no puede cambiarlo). */
+  porCoordinacion?: boolean;
 }
 
 export interface Mesa {
@@ -62,6 +64,8 @@ export interface Mesa {
   escrutinio: Escrutinio | null;
   /** Municipal (ayuntamiento de la mesa). */
   escrutinioMunicipal?: Escrutinio | null;
+  /** Tipos de dato (TipoPendiente) introducidos por coordinación y bloqueados para el interventor. */
+  fijadosPorCoordinacion?: string[];
 }
 
 /** En el concejo, `mesas` es el array de mesas (su número es `mesas.length`). */

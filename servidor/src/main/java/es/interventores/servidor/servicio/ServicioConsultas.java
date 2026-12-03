@@ -35,16 +35,30 @@ public class ServicioConsultas {
             municipales.computeIfAbsent(c.getConcejo().getNombre(), k -> new ArrayList<>())
                     .add(new CandidaturaSalida(c.getSiglas(), c.getNombre(), c.getOrden()));
         }
+        // Lo que coordinación tiene fijado en mis mesas: una consulta de conjunto para todas.
+        Map<Long, Map<TipoEnvio, EnvioVigente>> fijados = new HashMap<>();
+        for (EnvioVigente e : envios.vigentesDeCoordinacion(yo.getMesas().stream().map(Mesa::getId).toList())) {
+            fijados.computeIfAbsent(e.mesaId(), k -> new EnumMap<>(TipoEnvio.class)).put(e.tipo(), e);
+        }
         List<MesaSalida> lista = yo.getMesas().stream()
                 .sorted(Comparator.comparing(Mesa::getCodigo))
                 .map(m -> new MesaSalida(m.getCodigo(), m.getConcejo(), m.getCircunscripcion().getNombre(),
                         m.getColegio(), m.getCenso(), m.getLocalidad(), m.getDireccion(),
-                        municipales.getOrDefault(m.getConcejo(), List.of())))
+                        municipales.getOrDefault(m.getConcejo(), List.of()),
+                        fijados.getOrDefault(m.getId(), Map.of()).keySet().stream().map(Enum::name).toList(),
+                        datosCoordinacion(fijados.getOrDefault(m.getId(), Map.of()))))
                 .toList();
         List<CandidaturaSalida> cands = candidaturas.autonomicas().stream()
                 .map(c -> new CandidaturaSalida(c.getSiglas(), c.getNombre(), c.getOrden()))
                 .toList();
         return new MisMesasSalida(lista, cands);
+    }
+
+    private static Map<String, DatoCoordinacion> datosCoordinacion(Map<TipoEnvio, EnvioVigente> fijados) {
+        Map<String, DatoCoordinacion> r = new LinkedHashMap<>();
+        fijados.forEach((tipo, e) -> r.put(tipo.name(),
+                new DatoCoordinacion(e.votantes(), e.votosBlancos(), e.votosNulos(), new LinkedHashMap<>(e.votos()))));
+        return r;
     }
 
     @Transactional(readOnly = true)

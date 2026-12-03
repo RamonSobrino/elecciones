@@ -1,7 +1,8 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { MesaPendiente, TipoPendiente } from '../modelo';
+import { EdicionServicio } from '../nucleo/edicion.servicio';
 
 const TIPOS: { valor: TipoPendiente; texto: string }[] = [
   { valor: 'PARTICIPACION_12', texto: 'Participación 12 h' },
@@ -53,6 +54,9 @@ const TIPOS: { valor: TipoPendiente; texto: string }[] = [
                       <span class="suave">Sin interventores asignados</span>
                     }
                   </div>
+                  <div class="accion-mesa">
+                    <button type="button" class="boton mini primario" (click)="introducir(m.codigo)" [attr.aria-label]="'Introducir ' + nombreTipo() + ' de la mesa ' + m.codigo">Introducir</button>
+                  </div>
                 </li>
               }
             </ul>
@@ -72,7 +76,21 @@ export class Pendientes implements OnInit {
   protected readonly lista = signal<MesaPendiente[] | null>(null);
   protected readonly cargando = signal(false);
   protected readonly error = signal<string | null>(null);
+  private readonly edicion = inject(EdicionServicio);
   private peticion = 0;
+  private guardadosVistos = this.edicion.guardados();
+
+  constructor() {
+    // Tras guardar un dato desde el formulario, la mesa deja de estar pendiente: se recarga la lista.
+    effect(() => {
+      const n = this.edicion.guardados();
+      untracked(() => {
+        if (n === this.guardadosVistos) return;
+        this.guardadosVistos = n;
+        this.cargar();
+      });
+    });
+  }
 
   protected readonly nombreTipo = computed(() => TIPOS.find((t) => t.valor === this.tipo())?.texto ?? '');
 
@@ -90,6 +108,10 @@ export class Pendientes implements OnInit {
 
   ngOnInit(): void {
     this.cargar();
+  }
+
+  protected introducir(codigo: string): void {
+    if (!this.edicion.abrir(codigo, this.tipo())) this.error.set('Los datos de la mesa aún no se han cargado en el panel. Inténtalo de nuevo en unos segundos.');
   }
 
   protected elegir(t: TipoPendiente): void {
