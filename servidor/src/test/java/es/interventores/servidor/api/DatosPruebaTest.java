@@ -35,26 +35,41 @@ class DatosPruebaTest extends BaseApiTest {
         long esperadas = 0;
         long censoTotal = 0;
         try (var r = new BufferedReader(new InputStreamReader(
-                new ClassPathResource("prueba/concejos-asturias.csv").getInputStream(), StandardCharsets.UTF_8))) {
+                new ClassPathResource("prueba/secciones-asturias-2023.csv").getInputStream(), StandardCharsets.UTF_8))) {
             r.readLine();
             String l;
             while ((l = r.readLine()) != null) {
                 if (l.isBlank()) continue;
                 int censo = Integer.parseInt(l.split(";")[3]);
-                esperadas += (censo + 599) / 600;
+                esperadas += (censo + 799) / 800;
                 censoTotal += censo;
             }
         }
         var todas = mesas.findAll();
+        assertEquals(1456, esperadas);
         assertEquals(esperadas, todas.size());
-        assertTrue(todas.size() > 1300 && todas.size() < 1600);
         assertEquals(todas.size(), new HashSet<>(todas.stream().map(Mesa::getCodigo).toList()).size(), "códigos únicos");
         assertEquals(censoTotal, todas.stream().mapToLong(Mesa::getCenso).sum(), "el censo se reparte completo");
         assertEquals(3, circunscripciones.count());
         assertEquals(6, candidaturas.count());
         assertEquals(todas.size() + 1, interventores.count());
         assertTrue(interventores.findByUsuario("coordinacion").orElseThrow().isCoordinacion());
-        assertTrue(todas.stream().map(Mesa::getCodigo).collect(Collectors.toSet()).contains("33-044-01-001-A"));
+        var codigos = todas.stream().map(Mesa::getCodigo).collect(Collectors.toSet());
+        // Oviedo, distrito 01 sección 001: censo 929 -> dos mesas (A y B) de 465 y 464 electores.
+        var a = mesas.findByCodigo("33-044-01-001-A").orElseThrow();
+        var b = mesas.findByCodigo("33-044-01-001-B").orElseThrow();
+        assertEquals(465, a.getCenso());
+        assertEquals(464, b.getCenso());
+        assertEquals("Oviedo", a.getConcejo());
+        assertEquals("Central", mesas.todasConCircunscripcion().stream()
+                .filter(m -> m.getCodigo().equals(a.getCodigo())).findFirst().orElseThrow()
+                .getCircunscripcion().getNombre());
+        assertEquals("Local de la sección 01-001 (Oviedo)", a.getColegio());
+        // Sección con una sola mesa: letra U (Amieva 01-001, 553 electores); con dos: A y B (Aller 01-003, 809).
+        assertTrue(codigos.contains("33-003-01-001-U"));
+        assertTrue(codigos.contains("33-002-01-003-A") && codigos.contains("33-002-01-003-B"));
+        assertFalse(codigos.contains("33-002-01-003-U"));
+
     }
 
     @Test

@@ -88,6 +88,15 @@ services:
     depends_on:
       - servidor
 
+  # Panel de coordinación (Angular + nginx con proxy de la API y del flujo en directo).
+  dashboard:
+    build: ../../dashboard
+    restart: unless-stopped
+    ports:
+      - "${PUERTO_DASHBOARD:-8100}:80"
+    depends_on:
+      - servidor
+
   # Genera el APK: docker compose --profile apk run --rm apk
   apk:
     profiles: ["apk"]
