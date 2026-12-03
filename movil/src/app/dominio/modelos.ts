@@ -1,19 +1,51 @@
-export type TipoEnvio = 'PARTICIPACION_14' | 'PARTICIPACION_18' | 'ESCRUTINIO';
+export type TipoEnvio = 'PARTICIPACION_12' | 'PARTICIPACION_14' | 'PARTICIPACION_16' | 'PARTICIPACION_18' | 'ESCRUTINIO' | 'ESCRUTINIO_MUNICIPAL';
 
 export const ETIQUETA_TIPO: Record<TipoEnvio, string> = {
+  PARTICIPACION_12: 'Participación 12:00',
   PARTICIPACION_14: 'Participación 14:00',
+  PARTICIPACION_16: 'Participación 16:00',
   PARTICIPACION_18: 'Participación 18:00',
-  ESCRUTINIO: 'Escrutinio',
+  ESCRUTINIO: 'Escrutinio autonómico',
+  ESCRUTINIO_MUNICIPAL: 'Escrutinio municipal',
 };
 
-export const TIPOS: TipoEnvio[] = ['PARTICIPACION_14', 'PARTICIPACION_18', 'ESCRUTINIO'];
+/** Orden de envío a lo largo del día. */
+export const TIPOS: TipoEnvio[] = ['PARTICIPACION_12', 'PARTICIPACION_14', 'PARTICIPACION_16', 'PARTICIPACION_18', 'ESCRUTINIO', 'ESCRUTINIO_MUNICIPAL'];
+
+export const esEscrutinio = (tipo: TipoEnvio): boolean => tipo === 'ESCRUTINIO' || tipo === 'ESCRUTINIO_MUNICIPAL';
+
+export const TIPOS_PARTICIPACION: TipoEnvio[] = TIPOS.filter((t) => !esEscrutinio(t));
+
+/** Horas de participación (las que van en la ruta). */
+export const HORAS_PARTICIPACION = [12, 14, 16, 18] as const;
+
+export const tipoDeHora = (hora: number): TipoEnvio | undefined =>
+  HORAS_PARTICIPACION.includes(hora as 12 | 14 | 16 | 18) ? (`PARTICIPACION_${hora}` as TipoEnvio) : undefined;
+
+export const horaDeTipo = (tipo: TipoEnvio): number | undefined => (esEscrutinio(tipo) ? undefined : Number(tipo.slice(-2)));
+
+/**
+ * Hora de participación que toca enviar: la última aún sin enviar cuya hora ya ha llegado;
+ * si todavía no ha llegado ninguna, la primera sin enviar; si están todas enviadas, la última.
+ */
+export function horaSugerida(ahora: Date, enviadas: TipoEnvio[]): number {
+  const pendientes = HORAS_PARTICIPACION.filter((h) => !enviadas.includes(`PARTICIPACION_${h}` as TipoEnvio));
+  if (pendientes.length === 0) return HORAS_PARTICIPACION[HORAS_PARTICIPACION.length - 1];
+  const llegadas = pendientes.filter((h) => h <= ahora.getHours());
+  return llegadas.length ? llegadas[llegadas.length - 1] : pendientes[0];
+}
 
 export interface Mesa {
   codigo: string;
   concejo: string;
   circunscripcion: string;
+  /** Nombre del local electoral. */
   colegio: string;
+  localidad?: string | null;
+  direccion?: string | null;
   censo: number;
+  /** Candidaturas del escrutinio municipal del concejo de la mesa (puede faltar). */
+  candidaturasMunicipales?: Candidatura[];
 }
 
 export interface Candidatura {

@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Candidatura, Mesa } from '../dominio/modelos';
+import { Candidatura, ETIQUETA_TIPO, Mesa, TipoEnvio } from '../dominio/modelos';
 import { ValidadorEnvio, sumaCandidaturas } from '../dominio/validador-envio';
 import { ColaEnvios } from '../envios/cola-envios';
 import { ApiServidor } from '../nucleo/api-servidor';
@@ -11,8 +11,11 @@ import { parseEntero } from '../nucleo/numeros';
   imports: [RouterLink],
   template: `
     <a class="volver" routerLink="/mesa">&larr; Mi mesa</a>
-    <h1>Escrutinio</h1>
+    <h1>{{ titulo }}</h1>
     @if (mesa(); as m) {
+      @if (candidaturas().length === 0) {
+        <p class="error" role="alert">Esta mesa no trae candidaturas para este escrutinio. Vuelve a Mi mesa y actualiza.</p>
+      } @else {
       <p>Mesa {{ m.codigo }} · Censo {{ m.censo }}</p>
       @if (!confirmando()) {
         @for (c of candidaturas(); track c.siglas) {
@@ -40,7 +43,7 @@ import { parseEntero } from '../nucleo/numeros';
         <button class="boton" (click)="revisar()">Revisar y enviar</button>
       } @else {
         <section class="tarjeta" aria-label="Resumen">
-          <h2>Confirma el escrutinio</h2>
+          <h2>Confirma el {{ titulo.toLowerCase() }}</h2>
           @for (c of candidaturas(); track c.siglas) {
             <div class="linea"><span>{{ c.siglas }}</span><strong>{{ votosTexto()[c.siglas] }}</strong></div>
           }
@@ -50,6 +53,7 @@ import { parseEntero } from '../nucleo/numeros';
         </section>
         <button class="boton" (click)="confirmar()" [disabled]="guardando()">Confirmar y enviar</button>
         <button class="boton secundario" (click)="confirmando.set(false)">Volver y corregir</button>
+      }
       }
     } @else {
       <p class="error">No hay datos de la mesa. Vuelve a Mi mesa y actualiza.</p>
@@ -65,8 +69,12 @@ export class Escrutinio {
   private readonly codigo = this.ruta.snapshot.paramMap.get('codigo') ?? '';
   private readonly guardadas = inject(ApiServidor).misMesasGuardadas();
   protected readonly mesa = signal<Mesa | undefined>(this.guardadas?.mesas.find((m) => m.codigo === this.codigo));
+  protected readonly tipo: TipoEnvio = this.ruta.snapshot.data['tipo'] === 'ESCRUTINIO_MUNICIPAL' ? 'ESCRUTINIO_MUNICIPAL' : 'ESCRUTINIO';
+  protected readonly titulo = ETIQUETA_TIPO[this.tipo];
   protected readonly candidaturas = signal<Candidatura[]>(
-    [...(this.guardadas?.candidaturas ?? [])].sort((a, b) => a.orden - b.orden),
+    [...(this.tipo === 'ESCRUTINIO_MUNICIPAL' ? (this.mesa()?.candidaturasMunicipales ?? []) : (this.guardadas?.candidaturas ?? []))].sort(
+      (a, b) => a.orden - b.orden,
+    ),
   );
 
   protected readonly votosTexto = signal<Record<string, string>>({});
@@ -101,7 +109,7 @@ export class Escrutinio {
     if (!m) return;
     const errores = this.validador.validar(
       {
-        tipo: 'ESCRUTINIO',
+        tipo: this.tipo,
         votantes: this.votantesNum(),
         votosBlancos: parseEntero(this.blancos()),
         votosNulos: parseEntero(this.nulos()),
@@ -120,7 +128,7 @@ export class Escrutinio {
     // Primero se guarda en local (no se pierde aunque se cierre la app); el envío sale después.
     await this.cola.encolar({
       mesa: this.codigo,
-      tipo: 'ESCRUTINIO',
+      tipo: this.tipo,
       votantes: this.votantesNum() as number,
       votosBlancos: this.blancosNum(),
       votosNulos: this.nulosNum(),

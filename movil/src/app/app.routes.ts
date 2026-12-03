@@ -17,6 +17,13 @@ export const routes: Routes = [
     path: 'mesa/:codigo/escrutinio',
     canActivate: [requiereSesion],
     loadComponent: () => import('./pantallas/escrutinio').then((m) => m.Escrutinio),
+    data: { tipo: 'ESCRUTINIO' },
+  },
+  {
+    path: 'mesa/:codigo/escrutinio-municipal',
+    canActivate: [requiereSesion],
+    loadComponent: () => import('./pantallas/escrutinio').then((m) => m.Escrutinio),
+    data: { tipo: 'ESCRUTINIO_MUNICIPAL' },
   },
   { path: 'enviados', canActivate: [requiereSesion], loadComponent: () => import('./pantallas/enviados').then((m) => m.Enviados) },
   { path: '**', redirectTo: 'mesa' },

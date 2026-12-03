@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { filasResultado } from './nucleo/calculos';
 import { PanelServicio } from './nucleo/panel.servicio';
 import { Sesion } from './nucleo/sesion';
+import { Ayuntamientos } from './pantallas/ayuntamientos';
 import { Arbol } from './pantallas/arbol';
 import { Cabecera } from './pantallas/cabecera';
 import { Entrada } from './pantallas/entrada';
@@ -10,11 +11,11 @@ import { Pendientes } from './pantallas/pendientes';
 import { Resultados } from './pantallas/resultados';
 import { Tarjetas } from './pantallas/tarjetas';
 
-type Seccion = 'resultados' | 'mesas' | 'pendientes';
+type Seccion = 'resultados' | 'mesas' | 'ayuntamientos' | 'pendientes';
 
 @Component({
   selector: 'app-root',
-  imports: [Entrada, Cabecera, Hemiciclo, Tarjetas, Resultados, Arbol, Pendientes],
+  imports: [Entrada, Cabecera, Hemiciclo, Tarjetas, Resultados, Arbol, Ayuntamientos, Pendientes],
   template: `
     @if (!sesion.activa()) {
       <app-entrada />
@@ -23,6 +24,7 @@ type Seccion = 'resultados' | 'mesas' | 'pendientes';
       <nav class="pestanas" role="tablist">
         <button type="button" role="tab" [attr.aria-selected]="seccion() === 'resultados'" [class.activa]="seccion() === 'resultados'" (click)="seccion.set('resultados')">Resultados</button>
         <button type="button" role="tab" [attr.aria-selected]="seccion() === 'mesas'" [class.activa]="seccion() === 'mesas'" (click)="seccion.set('mesas')">Mesas</button>
+        <button type="button" role="tab" [attr.aria-selected]="seccion() === 'ayuntamientos'" [class.activa]="seccion() === 'ayuntamientos'" (click)="seccion.set('ayuntamientos')">Ayuntamientos</button>
         <button type="button" role="tab" [attr.aria-selected]="seccion() === 'pendientes'" [class.activa]="seccion() === 'pendientes'" (click)="seccion.set('pendientes')">Pendientes</button>
       </nav>
       <main class="contenido">
@@ -40,6 +42,9 @@ type Seccion = 'resultados' | 'mesas' | 'pendientes';
             }
             @case ('mesas') {
               <app-arbol [circunscripciones]="p.circunscripciones" [candidaturas]="p.candidaturas" />
+            }
+            @case ('ayuntamientos') {
+              <app-ayuntamientos [circunscripciones]="p.circunscripciones" [candidaturas]="p.candidaturas" [barrera]="p.barreraConcejales" />
             }
             @case ('pendientes') {
               <app-pendientes />
