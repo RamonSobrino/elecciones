@@ -76,19 +76,25 @@ public class ServicioEnvios {
     public static final String MENSAJE_FIJADO_POR_COORDINACION =
             "Este dato lo ha introducido coordinación y ya no se puede modificar desde la app.";
 
-    private void comprobar(EnvioEntrada datos, Interventor yo, Mesa mesa) {
-        // Permisos con un exists (sin cargar las colecciones del usuario): el interventor, su mesa asignada;
-        // el apoderado, el concejo de la mesa entre los suyos.
-        if (!yo.isCoordinacion()) {
-            if (yo.getPerfil() == Perfil.APODERADO) {
-                if (!interventores.tieneConcejo(yo.getId(), mesa.getConcejo())) {
-                    throw new ErrorDeDatos(HttpStatus.FORBIDDEN,
-                            "No tienes asignado el concejo de la mesa " + datos.mesa() + " (" + mesa.getConcejo() + ").");
-                }
-            } else if (!interventores.tieneAsignada(yo.getId(), mesa.getId())) {
-                throw new ErrorDeDatos(HttpStatus.FORBIDDEN, "No tienes asignada la mesa " + datos.mesa() + ".");
+    /**
+     * Permisos sobre una mesa (con un exists, sin cargar las colecciones del usuario): coordinación, cualquiera;
+     * el interventor, su mesa asignada; el apoderado, el concejo de la mesa entre los suyos. Lo usan también las
+     * fotos de actas.
+     */
+    public void comprobarPermiso(Interventor yo, Mesa mesa) {
+        if (yo.isCoordinacion()) return;
+        if (yo.getPerfil() == Perfil.APODERADO) {
+            if (!interventores.tieneConcejo(yo.getId(), mesa.getConcejo())) {
+                throw new ErrorDeDatos(HttpStatus.FORBIDDEN,
+                        "No tienes asignado el concejo de la mesa " + mesa.getCodigo() + " (" + mesa.getConcejo() + ").");
             }
+        } else if (!interventores.tieneAsignada(yo.getId(), mesa.getId())) {
+            throw new ErrorDeDatos(HttpStatus.FORBIDDEN, "No tienes asignada la mesa " + mesa.getCodigo() + ".");
         }
+    }
+
+    private void comprobar(EnvioEntrada datos, Interventor yo, Mesa mesa) {
+        comprobarPermiso(yo, mesa);
 
         // Un dato cuyo envío vigente es de coordinación solo lo puede cambiar coordinación (una consulta).
         if (!yo.isCoordinacion() && envios.vigenteEsDeCoordinacion(mesa, datos.tipo()).orElse(false)) {

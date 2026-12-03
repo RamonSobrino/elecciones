@@ -47,7 +47,7 @@ concejo sin candidaturas municipales, da 422.
 
 ```json
 {
-  "version": 1234,                     // max(envio.id); cambia con cada envío guardado
+  "version": 1234,                     // max(envio.id) + max(acta_foto.id); cambia con cada envío o foto
   "generadoEn": "2026-05-24T21:03:00Z",
   "barreraConcejales": 5.0,            // barrera de los concejales (LOREG art. 180)
   "candidaturas": [{"siglas": "PSOE", "nombre": "PSOE", "orden": 1}],   // solo las AUTONÓMICAS
@@ -141,6 +141,17 @@ instancias (cada una calcula el suyo). Ver `docs/rendimiento.md`.
   para apoderados): un apoderado recibe todas las mesas de sus concejos. Ver `docs/usuarios.md`.
 - `GET /resultados`: cada mesa lleva `participacion12`, `participacion14`, `participacion16` y `participacion18`,
   `votantesEscrutinio` y `votantesEscrutinioMunicipal`. Los totales y escaños son los autonómicos.
+
+### Fotos de las actas
+
+Ver `docs/actas.md`. Para el panel:
+
+- `GET /coordinacion/panel`: cada mesa lleva `"actas": {"ESCRUTINIO": n, "ESCRUTINIO_MUNICIPAL": m}` (0 si no hay
+  fotos). `version` = `max(envio.id) + max(acta_foto.id)`.
+- `GET /coordinacion/actas?mesa=<codigo>` -> `[{id, mesa, tipo, usuario, nombre, perfil, bytes, contentType,
+  creadaEnMovil, recibidaEn}]`, por tipo y `recibidaEn`.
+- `GET /coordinacion/actas/{id}/imagen` -> los bytes con su `Content-Type` (`Cache-Control: private, max-age=3600`).
+  Hay que pedirla con `fetch` y `Authorization` y mostrarla como blob URL.
 
 ## Edición por coordinación
 

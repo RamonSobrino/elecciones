@@ -13,13 +13,16 @@ public class ServicioConsultas {
     private final CandidaturaRepository candidaturas;
     private final MesaRepository mesas;
     private final EnvioRepository envios;
+    private final ActaFotoRepository actas;
 
     public ServicioConsultas(InterventorRepository interventores, CandidaturaRepository candidaturas,
-                             MesaRepository mesas, EnvioRepository envios) {
+                             MesaRepository mesas, EnvioRepository envios,
+                             ActaFotoRepository actas) {
         this.interventores = interventores;
         this.candidaturas = candidaturas;
         this.mesas = mesas;
         this.envios = envios;
+        this.actas = actas;
     }
 
     /** Contacto de una mesa: su interventor o un apoderado de su concejo ({@code perfil}). */
@@ -51,18 +54,32 @@ public class ServicioConsultas {
         for (EnvioVigente e : envios.vigentesDeCoordinacion(susMesas.stream().map(Mesa::getId).toList())) {
             fijados.computeIfAbsent(e.mesaId(), k -> new EnumMap<>(TipoEnvio.class)).put(e.tipo(), e);
         }
+        // Fotos de actas que ya subió este usuario, por mesa y tipo: una consulta de conjunto.
+        Map<Long, Map<TipoEnvio, Long>> fotos = new HashMap<>();
+        for (Object[] f : actas.contarDeUsuario(yo.getId())) {
+            fotos.computeIfAbsent((Long) f[0], k -> new EnumMap<>(TipoEnvio.class)).put((TipoEnvio) f[1], (Long) f[2]);
+        }
         List<MesaSalida> lista = susMesas.stream()
                 .sorted(Comparator.comparing(Mesa::getCodigo))
                 .map(m -> new MesaSalida(m.getCodigo(), m.getConcejo(), m.getCircunscripcion().getNombre(),
                         m.getColegio(), m.getCenso(), m.getLocalidad(), m.getDireccion(),
                         municipales.getOrDefault(m.getConcejo(), List.of()),
                         fijados.getOrDefault(m.getId(), Map.of()).keySet().stream().map(Enum::name).toList(),
-                        datosCoordinacion(fijados.getOrDefault(m.getId(), Map.of()))))
+                        datosCoordinacion(fijados.getOrDefault(m.getId(), Map.of())),
+                        contadorActas(fotos.getOrDefault(m.getId(), Map.of()))))
                 .toList();
         List<CandidaturaSalida> cands = candidaturas.autonomicas().stream()
                 .map(c -> new CandidaturaSalida(c.getSiglas(), c.getNombre(), c.getOrden()))
                 .toList();
         return new MisMesasSalida(yo.getPerfil(), concejosApoderado, lista, cands);
+    }
+
+    /** {@code {"ESCRUTINIO": n, "ESCRUTINIO_MUNICIPAL": m}} (0 si no hay fotos). */
+    private static Map<String, Integer> contadorActas(Map<TipoEnvio, Long> fotos) {
+        Map<String, Integer> r = new LinkedHashMap<>();
+        r.put(TipoEnvio.ESCRUTINIO.name(), fotos.getOrDefault(TipoEnvio.ESCRUTINIO, 0L).intValue());
+        r.put(TipoEnvio.ESCRUTINIO_MUNICIPAL.name(), fotos.getOrDefault(TipoEnvio.ESCRUTINIO_MUNICIPAL, 0L).intValue());
+        return r;
     }
 
     private static Map<String, DatoCoordinacion> datosCoordinacion(Map<TipoEnvio, EnvioVigente> fijados) {

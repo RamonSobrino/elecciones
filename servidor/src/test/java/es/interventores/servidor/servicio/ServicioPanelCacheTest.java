@@ -21,7 +21,7 @@ class ServicioPanelCacheTest {
     void preparar() {
         when(envios.maxId()).thenAnswer(i -> version.get());
         panel = spy(new ServicioPanel(envios, mock(MesaRepository.class), mock(CandidaturaRepository.class),
-                mock(CircunscripcionRepository.class), mock(ConcejoRepository.class), 2000, reloj::get));
+                mock(CircunscripcionRepository.class), mock(ConcejoRepository.class), mock(ActaFotoRepository.class), 2000, reloj::get));
         doAnswer(i -> Map.<String, Object>of("version", i.getArgument(0, Long.class))).when(panel).calcular(anyLong());
     }
 
@@ -60,7 +60,7 @@ class ServicioPanelCacheTest {
     @Test
     void sinIntervaloSeCalculaAlPedirloSiHayCambios() {
         ServicioPanel sincrono = spy(new ServicioPanel(envios, mock(MesaRepository.class), mock(CandidaturaRepository.class),
-                mock(CircunscripcionRepository.class), mock(ConcejoRepository.class), 0, reloj::get));
+                mock(CircunscripcionRepository.class), mock(ConcejoRepository.class), mock(ActaFotoRepository.class), 0, reloj::get));
         doAnswer(i -> Map.<String, Object>of("version", i.getArgument(0, Long.class))).when(sincrono).calcular(anyLong());
         assertEquals(5L, sincrono.panel().get("version"));
         sincrono.panel();

@@ -67,6 +67,10 @@ services:
       # origen distinto: hay que permitirlo aquí aunque la web y el panel llamen a su propio dominio.
       CORS_ORIGENES: "https://localhost,http://localhost,capacitor://localhost${CORS_ORIGENES_EXTRA:+,}${CORS_ORIGENES_EXTRA:-}"
       JAVA_TOOL_OPTIONS: "-Xmx640m"
+      # Fotos de las actas de escrutinio: volumen persistente (no se borra con el de PostgreSQL).
+      ACTAS_DIR: /datos/actas
+    volumes:
+      - actas-datos:/datos/actas
     depends_on:
       postgres:
         condition: service_healthy
@@ -117,3 +121,4 @@ volumes:
   postgres-datos:
   kafka-datos:
   descargas:
+  actas-datos:
