@@ -19,6 +19,12 @@ interventores:
   # Orígenes (separados por comas) desde los que un navegador puede llamar a la API. Vacío = ninguno.
   # Solo hace falta para servir la app móvil en un navegador; el APK no lo necesita.
   cors-origenes: ${CORS_ORIGENES:}
+  # Entorno de prueba general de Asturias (ver despliegue/prueba). Si DATOS_PRUEBA=true y la base está vacía,
+  # crea mesas, interventores i0001... y coordinacion. Las claves no tienen valor por defecto:
+  # son obligatorias (8 caracteres o más) con datos de prueba y no se escriben en el repositorio.
+  datos-prueba: ${DATOS_PRUEBA:false}
+  clave-prueba: ${CLAVE_PRUEBA:}
+  clave-coordinacion: ${CLAVE_COORDINACION:}
 
 # Configuración de Kafka, en su propio fichero.
 spring.config.import: classpath:kafka.yml
