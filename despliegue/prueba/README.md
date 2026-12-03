@@ -31,14 +31,50 @@ docker compose up -d --build
 docker compose --profile apk run --rm apk     # genera el APK (tarda varios minutos la primera vez)
 ```
 
-`URL_PUBLICA` es la dirección con la que los móviles llegan al servidor, sin barra final. Vale la IP de la red local por
-http (`http://192.168.1.129:8099`) o una dirección pública por https (`https://interventores.example.org`, con un proxy
-inverso que termine el TLS delante del puerto 8099). Se incrusta al compilar: si la cambias, vuelve a ejecutar
-`docker compose up -d --build` y regenera el APK.
+`URL_PUBLICA` es la dirección (o direcciones) con la que el APK llega al servidor, sin barra final. Admite **una lista
+separada por comas, por orden de prioridad**, p. ej.:
 
-Con una URL `http://`, el APK se compila con `CAP_DEV=1` (el WebView admite llamar a un servidor http) y el manifest de
-debug ya permite tráfico en claro. En http por IP el navegador no ofrece `crypto.randomUUID`; la app usa un generador
-propio de UUID v4 (`nuevoUuid`).
+```
+URL_PUBLICA=https://interventores.ramon-lab-ai.com,http://192.168.1.129:8099
+```
+
+Una sola URL sigue valiendo (`http://192.168.1.129:8099` o `https://interventores.example.org`). Se incrusta al compilar:
+si la cambias, vuelve a ejecutar `docker compose up -d --build` y regenera el APK.
+
+Cómo elige el APK el servidor: al arrancar, al volver a primer plano, al volver la red y cuando una petición falla por
+error de red (no por un 4xx/5xx), prueba `GET <url>/api/salud` (3 s de espera) en orden y usa la primera que responde 200.
+Recuerda la última buena y la prueba primero la próxima vez. Los envíos en cola no se pierden al cambiar: se reintentan
+contra el servidor activo. En la parte inferior de la app aparece "Servidor: interventores.ramon-lab-ai.com" o
+"Servidor: red local". La web (navegador) usa siempre `/api` del mismo origen.
+
+Si alguna URL de la lista es `http://`, el APK se compila con `CAP_DEV=1` (el WebView admite llamar a un servidor http) y el
+manifest de debug ya permite tráfico en claro, así que conviven un host https y una IP http en el mismo APK. En http por IP el
+navegador no ofrece `crypto.randomUUID`; la app usa un generador propio de UUID v4 (`nuevoUuid`).
+
+## Probar desde fuera de la red local (túnel de Cloudflare)
+
+En el túnel (Zero Trust > Networks > Tunnels > Public hostnames) añade:
+
+| Hostname público | Servicio | Qué sirve |
+|---|---|---|
+| `interventores.ramon-lab-ai.com` | `http://localhost:8099` | app web, API (`/api`) y descarga del APK (`/descargas/`) |
+| `coordinacion.ramon-lab-ai.com` | `http://localhost:8100` | panel de coordinación |
+
+(Si `cloudflared` corre en otro contenedor, sustituye `localhost` por la IP o el nombre del servidor.) El flujo en directo
+(SSE) del panel funciona a través de Cloudflare: el nginx del panel ya desactiva el búfer y el servidor envía un ping cada
+20 s, por debajo del límite de inactividad de 100 s de Cloudflare.
+
+Recomendaciones:
+
+- Protege con **Cloudflare Access solo el hostname del panel** (`coordinacion...`). **No pongas Access en el de la app/API**
+  (`interventores...`): el APK no puede pasar el login de Access y dejaría de funcionar.
+- Compila el APK con `URL_PUBLICA=https://interventores.ramon-lab-ai.com,http://192.168.1.129:8099`: desde fuera usa el
+  túnel y en la red local cae a la IP si el túnel no responde (o al revés, cambia el orden si prefieres la red local primero).
+- Descarga el APK en `https://interventores.ramon-lab-ai.com/descargas/interventores-prueba.apk`.
+- CORS: añade en `.env` `CORS_ORIGENES_EXTRA=https://interventores.ramon-lab-ai.com,https://coordinacion.ramon-lab-ai.com`.
+  Aunque la web y el panel llaman a su propio dominio, detrás del túnel nginx recibe la petición por http y Spring ve el
+  origen `https://...` como otro distinto ("Invalid CORS request", 403). Los orígenes del WebView del APK
+  (`https://localhost`, `http://localhost`, `capacitor://localhost`) ya están siempre permitidos.
 
 El servidor tarda unos 40-60 s en estar listo (crea 1.443 interventores; el `healthcheck` lo espera).
 

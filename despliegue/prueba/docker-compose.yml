@@ -62,8 +62,10 @@ services:
       DATOS_PRUEBA: "true"
       CLAVE_PRUEBA: ${CLAVE_PRUEBA:?Define CLAVE_PRUEBA en .env (8 caracteres o más)}
       CLAVE_COORDINACION: ${CLAVE_COORDINACION:?Define CLAVE_COORDINACION en .env (8 caracteres o más)}
-      # Origenes del APK (WebView de Capacitor). La web usa el mismo origen que la API y no necesita CORS.
-      CORS_ORIGENES: "https://localhost,http://localhost,capacitor://localhost"
+      # Origenes del APK (WebView de Capacitor) y, con CORS_ORIGENES_EXTRA en .env, los dominios públicos (p. ej. el
+      # túnel de Cloudflare). Por https detrás del túnel, nginx recibe http y Spring ve el origen https como otro
+      # origen distinto: hay que permitirlo aquí aunque la web y el panel llamen a su propio dominio.
+      CORS_ORIGENES: "https://localhost,http://localhost,capacitor://localhost${CORS_ORIGENES_EXTRA:+,}${CORS_ORIGENES_EXTRA:-}"
       JAVA_TOOL_OPTIONS: "-Xmx640m"
     depends_on:
       postgres:

@@ -381,6 +381,9 @@ a.boton { text-decoration: none; display: inline-block; }
 .opcion.marcada { background: color-mix(in srgb, var(--acento) 14%, transparent); }
 .opcion input { margin-top: 2px; }
 .opcion-texto { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.edificio { font-weight: 700; overflow-wrap: anywhere; }
+.u-asig .edificio, .u-asig .detalle-mesa { display: block; }
+.u-asig .detalle-mesa { font-size: 0.82rem; overflow-wrap: anywhere; }
 .opcion-texto .asignada { color: var(--aviso); font-weight: 600; }
 .opcion-texto .libre { color: var(--ok); }
 @media (max-width: 700px) {

@@ -7,6 +7,7 @@ import {
   estadoUsuario,
   nombreCompleto,
   paginado,
+  detalleMesa,
   resumenAsignacion,
 } from '../nucleo/usuarios';
 import { UsuariosServicio } from '../nucleo/usuarios.servicio';
@@ -89,7 +90,13 @@ import { UsuarioFicha } from './usuario-ficha';
                   <td class="u-nombre">{{ nombre(u) }}</td>
                   <td class="u-perfil"><span class="etiqueta perfil" [class.apoderado]="u.perfil === 'APODERADO'">{{ perfil(u) }}</span></td>
                   <td class="u-tel">{{ u.telefono || '—' }}</td>
-                  <td class="u-asig" [class.suave]="sinAsignar(u)">{{ asignacion(u) }}</td>
+                  <td class="u-asig" [class.suave]="sinAsignar(u)">@if (u.perfil === 'INTERVENTOR' && u.mesas[0]; as m) {
+                      <span class="edificio">{{ m.colegio }}</span>
+                      <small class="suave detalle-mesa">{{ detalle(m) }}</small>
+                    } @else {
+                      {{ asignacion(u) }}
+                    }
+                  </td>
                   <td class="u-estado"><span [class]="'chip estado ' + estado(u)">{{ textoEstado(u) }}</span></td>
                 </tr>
               }
@@ -144,6 +151,7 @@ export class Usuarios implements OnInit, OnDestroy {
 
   protected nombre = nombreCompleto;
   protected asignacion = resumenAsignacion;
+  protected detalle = detalleMesa;
   protected estado = estadoUsuario;
   protected perfil(u: Usuario): string {
     return TEXTO_PERFIL[u.perfil];

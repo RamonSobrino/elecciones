@@ -5,8 +5,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-# Sustituye el marcador por la URL pública (la usa la app Android; la web usa /api del mismo origen).
-RUN test -n "$URL_PUBLICA" && sed -i "s|__URL_PUBLICA__|${URL_PUBLICA%/}|g" src/environments/environment.prueba.ts \
+# Sustituye el marcador por la lista de URLs públicas, separadas por comas (la usa la app Android, que
+# elige la primera que responde; la web usa /api del mismo origen).
+RUN test -n "$URL_PUBLICA" && sed -i "s|__URL_PUBLICA__|$(printf '%s' "$URL_PUBLICA" | tr -d ' ')|g" src/environments/environment.prueba.ts \
     && npm run build:prueba
 
 FROM nginx:1.28-alpine

@@ -37,7 +37,7 @@ public final class Dtos {
 
     // ---- Gestión de usuarios (solo coordinación) ----
 
-    public record MesaRef(String codigo, String concejo, String colegio) {}
+    public record MesaRef(String codigo, String concejo, String colegio, String localidad) {}
 
     public record Usuario(Long id, String usuario, Perfil perfil, String nombre, String apellidos, String dni,
                           String telefono, String email, String notas, boolean activo, boolean debeCambiarPassword,

@@ -11,6 +11,7 @@ import {
   datosVacios,
   enlaceTelefono,
   enlaceWhatsapp,
+  lugarMesa,
   estadoUsuario,
   nombreCompleto,
   validarDatos,
@@ -175,7 +176,7 @@ const normalizar = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, 
               <h3 id="asig-mesas">Mesa</h3>
               @if (mesaActual(); as m) {
                 <p class="mesa-actual">
-                  <span><strong>Mesa asignada:</strong>&nbsp;<span class="codigo">{{ m.codigo }}</span> · {{ m.colegio }} <small class="suave">({{ m.concejo }})</small></span>
+                  <span class="opcion-texto"><small class="suave">Mesa asignada</small><strong class="edificio">{{ m.colegio }}</strong><small class="suave"><span class="codigo">{{ m.codigo }}</span> · {{ lugar(m) }}</small></span>
                   <button type="button" class="boton" (click)="quitarMesa()" [disabled]="ocupadoAsig()" [attr.aria-label]="'Quitar la mesa ' + m.codigo">Quitar</button>
                 </p>
               } @else {
@@ -204,7 +205,8 @@ const normalizar = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, 
                       <label class="opcion" [class.marcada]="elegida() === m.codigo">
                         <input type="radio" name="mesa-elegida" [value]="m.codigo" [checked]="elegida() === m.codigo" (change)="elegirMesa(m.codigo)" [disabled]="ocupadoAsig()" />
                         <span class="opcion-texto">
-                          <span><span class="codigo">{{ m.codigo }}</span> · {{ m.colegio }}@if (m.localidad) { <small class="suave">({{ m.localidad }})</small> }</span>
+                          <strong class="edificio">{{ m.colegio }}</strong>
+                          <small class="suave"><span class="codigo">{{ m.codigo }}</span> · {{ lugar(m) }}</small>
                           @if (otrosAsignados(m); as o) {
                             <small class="asignada">Ya asignada a {{ o }}</small>
                           } @else {
@@ -303,6 +305,7 @@ export class UsuarioFicha implements OnInit, OnDestroy {
   protected readonly estado = computed(() => estadoUsuario({ activo: this.activo(), debeCambiarPassword: this.actual()?.debeCambiarPassword ?? false }));
   protected readonly textoEstado = computed(() => TEXTO_ESTADO[this.estado()]);
 
+  protected readonly lugar = lugarMesa;
   protected readonly mesaActual = computed<MesaDeUsuario | null>(() => {
     const u = this.actual();
     return u?.mesa ?? u?.mesas?.[0] ?? null;

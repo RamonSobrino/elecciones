@@ -232,9 +232,9 @@ public class ServicioUsuarios {
         return new Usuario(u.getId(), u.getUsuario(), u.getPerfil(), u.getNombre(), u.getApellidos(), u.getDni(),
                 u.getTelefono(), u.getEmail(), u.getNotas(), u.isActivo(), u.isDebeCambiarPassword(),
                 u.getMesas().stream().sorted(Comparator.comparing(Mesa::getCodigo))
-                        .map(m -> new MesaRef(m.getCodigo(), m.getConcejo(), m.getColegio())).toList(),
+                        .map(m -> new MesaRef(m.getCodigo(), m.getConcejo(), m.getColegio(), m.getLocalidad())).toList(),
                 u.getMesas().stream().sorted(Comparator.comparing(Mesa::getCodigo)).findFirst()
-                        .map(m -> new MesaRef(m.getCodigo(), m.getConcejo(), m.getColegio())).orElse(null),
+                        .map(m -> new MesaRef(m.getCodigo(), m.getConcejo(), m.getColegio(), m.getLocalidad())).orElse(null),
                 u.getConcejos().stream().sorted(Comparator.comparing(Concejo::getNombre))
                         .map(c -> new ConcejoRef(c.getIne(), c.getNombre())).toList());
     }
