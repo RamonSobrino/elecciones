@@ -30,6 +30,7 @@ circunscripción > concejo > mesa, mesas pendientes y reparto de escaños D'Hond
 {
   "version": 1234,                     // max(envio.id); cambia con cada envío guardado
   "generadoEn": "2026-05-24T21:03:00Z",
+  "barreraConcejales": 5.0,            // barrera de la proyección municipal (LOREG art. 180)
   "candidaturas": [{"siglas": "PSOE", "nombre": "PSOE", "orden": 1}],
   "asturias": { ...Bloque, "escanos": {"PSOE": 19, "PP": 17} },
   "circunscripciones": [{
@@ -44,6 +45,14 @@ circunscripción > concejo > mesa, mesas pendientes y reparto de escaños D'Hond
     },
     "concejos": [{
       "nombre": "Oviedo", ...Bloque,
+      "ine": "33044",                 // o null si el concejo no está en la tabla concejo
+      "concejales": 27,               // concejales legales; null si no está en la tabla
+      "repartoConcejales": {          // mismo formato que "reparto", con barrera 5.0; null si no hay concejales
+        "escanos": {"PSOE": 12, "PP": 10}, "validos": 90000, "votosBarrera": 4500,
+        "superanBarrera": ["PSOE", "PP"],
+        "ultimoEscano": {"siglas": "PP", "cociente": 4100.5},
+        "siguiente": {"siglas": "VOX", "cociente": 4000.0, "votosQueFaltan": 200}
+      },
       "mesas": [{
         "codigo": "33-044-01-001-U", "colegio": "...", "censo": 812,
         "p14": 120, "p18": 300,       // votantes o null si no ha llegado
@@ -62,6 +71,17 @@ La participación a una hora es `votantesHH / censoHH` (solo mesas que la han co
 
 `votosQueFaltan`: votos que necesitaría `siguiente` para quitarle el último escaño a `ultimoEscano`
 (con los votos de los demás fijos).
+
+### Cálculo por ayuntamientos
+
+En las autonómicas no se reparten escaños por concejo. Para cada concejo el panel añade una **proyección** de
+concejales con los votos autonómicos escrutados: D'Hondt con barrera del 5 % de los votos válidos
+(candidaturas + blancos) del municipio (LOREG art. 180) y el número legal de concejales, que sale de la tabla
+`concejo` (migración `V3__concejo.sql`; `ine`, `nombre`, `concejales`). No es un resultado municipal.
+La tabla `mesa` sigue guardando el nombre del concejo en texto y se une por nombre. Si un concejo no está en
+la tabla, `ine`, `concejales` y `repartoConcejales` son `null`. `DatosPrueba` carga la tabla desde la 5.ª columna
+de `prueba/concejos-asturias.csv` (concejales de 2023) y, en despliegues con mesas pero sin concejos, la completa
+al arrancar.
 
 ### `GET /coordinacion/panel/eventos` (Server-Sent Events)
 
@@ -84,5 +104,7 @@ El panel calculado se guarda en memoria por versión.
 - Hemiciclo de 45 escaños (mayoría 23) y tarjetas por circunscripción con escaños, % de voto, barrera,
   último escaño y votos que le faltan al siguiente.
 - Árbol circunscripción > concejo > mesa con progreso, búsqueda y filtro de pendientes.
+- Pestaña Ayuntamientos: buscador de concejo, ficha con escrutado, participación, votos por candidatura y
+  proyección de concejales (barrera 5 %), y tabla resumen de los 78 concejos ordenable.
 - Pendientes por tipo con interventor y teléfono.
 - En el entorno de prueba se sirve en el puerto `PUERTO_DASHBOARD` (8100) con nginx, que reenvía `/api/` al servidor.

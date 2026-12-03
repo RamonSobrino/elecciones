@@ -19,17 +19,19 @@ public class DatosDemo implements ApplicationRunner {
     private final PropiedadesInterventores props;
     private final CircunscripcionRepository circunscripciones;
     private final MesaRepository mesas;
+    private final ConcejoRepository concejos;
     private final CandidaturaRepository candidaturas;
     private final InterventorRepository interventores;
     private final PasswordEncoder encoder;
     private final TransactionTemplate tx;
 
     public DatosDemo(PropiedadesInterventores props, CircunscripcionRepository circunscripciones, MesaRepository mesas,
-                     CandidaturaRepository candidaturas, InterventorRepository interventores,
+                     ConcejoRepository concejos, CandidaturaRepository candidaturas, InterventorRepository interventores,
                      PasswordEncoder encoder, TransactionTemplate tx) {
         this.props = props;
         this.circunscripciones = circunscripciones;
         this.mesas = mesas;
+        this.concejos = concejos;
         this.candidaturas = candidaturas;
         this.interventores = interventores;
         this.encoder = encoder;
@@ -44,6 +46,10 @@ public class DatosDemo implements ApplicationRunner {
             Circunscripcion central = circunscripciones.save(new Circunscripcion("Central", 34));
             Circunscripcion occidental = circunscripciones.save(new Circunscripcion("Occidental", 6));
             circunscripciones.save(new Circunscripcion("Oriental", 5));
+
+            concejos.save(new Concejo("33044", "Oviedo", 21));
+            concejos.save(new Concejo("33024", "Gijón", 21));
+            concejos.save(new Concejo("33076", "Valdés", 21));
 
             Mesa m1 = mesas.save(new Mesa("33-044-01-001-A", "Oviedo", central, "Colegio de ejemplo de Oviedo", 500));
             Mesa m2 = mesas.save(new Mesa("33-024-02-003-B", "Gijón", central, "Colegio de ejemplo de Gijón", 480));

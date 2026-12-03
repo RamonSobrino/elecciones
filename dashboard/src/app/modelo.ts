@@ -49,6 +49,12 @@ export interface Mesa {
 /** En el concejo, `mesas` es el array de mesas (su número es `mesas.length`). */
 export interface ConcejoApi extends BloqueBase {
   nombre: string;
+  /** Código INE del concejo; null si no está en la tabla de concejos del servidor. */
+  ine?: string | null;
+  /** Concejales legales del ayuntamiento; null si se desconocen. */
+  concejales?: number | null;
+  /** Proyección de concejales con los votos autonómicos (D'Hondt, barrera 5 %); null si no hay concejales. */
+  repartoConcejales?: Reparto | null;
   mesas: Mesa[];
 }
 
@@ -82,6 +88,8 @@ export interface Asturias extends Bloque {
 export interface Panel {
   version: number;
   generadoEn: string;
+  /** Barrera (%) de la proyección de concejales; 5 si el servidor no la envía. */
+  barreraConcejales?: number;
   candidaturas: Candidatura[];
   asturias: Asturias;
   circunscripciones: Circunscripcion[];

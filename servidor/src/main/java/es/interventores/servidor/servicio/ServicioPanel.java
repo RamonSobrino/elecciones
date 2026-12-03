@@ -19,17 +19,22 @@ public class ServicioPanel {
     private final MesaRepository mesas;
     private final CandidaturaRepository candidaturas;
     private final CircunscripcionRepository circunscripciones;
+    private final ConcejoRepository concejosRepo;
+
+    /** Barrera de los concejos: 5 % de los votos válidos (LOREG art. 180). */
+    public static final double BARRERA_CONCEJALES = 5.0;
 
     private record Calculado(long version, Map<String, Object> panel) {}
 
     private final AtomicReference<Calculado> cache = new AtomicReference<>();
 
     public ServicioPanel(EnvioRepository envios, MesaRepository mesas, CandidaturaRepository candidaturas,
-                         CircunscripcionRepository circunscripciones) {
+                         CircunscripcionRepository circunscripciones, ConcejoRepository concejosRepo) {
         this.envios = envios;
         this.mesas = mesas;
         this.candidaturas = candidaturas;
         this.circunscripciones = circunscripciones;
+        this.concejosRepo = concejosRepo;
     }
 
     /** Versión actual: el id del último envío guardado (0 si no hay ninguno). */
@@ -127,6 +132,9 @@ public class ServicioPanel {
             mesasDeCirc.computeIfAbsent(m.getCircunscripcion().getId(), k -> new ArrayList<>()).add(m);
         }
 
+        Map<String, Concejo> legales = new HashMap<>();
+        concejosRepo.findAll().forEach(c -> legales.put(c.getNombre(), c));
+
         Collator collator = Collator.getInstance(Locale.forLanguageTag("es"));
         Acumulador asturias = nuevo(siglas);
         Map<String, Integer> escanosAsturias = new TreeMap<>();
@@ -164,7 +172,11 @@ public class ServicioPanel {
                 totalCirc.sumar(totalConcejo);
                 Map<String, Object> cj = new LinkedHashMap<>();
                 cj.put("nombre", entrada.getKey());
+                Concejo legal = legales.get(entrada.getKey());
+                cj.put("ine", legal == null ? null : legal.getIne());
+                cj.put("concejales", legal == null ? null : legal.getConcejales());
                 totalConcejo.aMapa(cj);
+                cj.put("repartoConcejales", legal == null ? null : repartoConcejales(totalConcejo.votos, totalConcejo.blancos, legal.getConcejales()));
                 // En el concejo la clave "mesas" (que en el Bloque es un número) lleva la lista de mesas del contrato.
                 cj.put("mesas", listaMesas);
                 listaConcejos.add(cj);
@@ -198,6 +210,7 @@ public class ServicioPanel {
             m.put("orden", c.getOrden());
             listaCands.add(m);
         }
+        panel.put("barreraConcejales", BARRERA_CONCEJALES);
         panel.put("candidaturas", listaCands);
         Map<String, Object> ast = new LinkedHashMap<>();
         asturias.aMapa(ast);
@@ -205,6 +218,16 @@ public class ServicioPanel {
         panel.put("asturias", ast);
         panel.put("circunscripciones", listaCircs);
         return panel;
+    }
+
+    /**
+     * Proyección de concejales con los votos autonómicos escrutados del concejo: D'Hondt con barrera del 5 % de los
+     * votos válidos del municipio (LOREG art. 180). No es un resultado municipal.
+     */
+    static Map<String, Object> repartoConcejales(Map<String, Long> votos, long blancos, int concejales) {
+        Map<String, Integer> votosInt = new LinkedHashMap<>();
+        votos.forEach((s, v) -> votosInt.put(s, Math.toIntExact(v)));
+        return reparto(Dhondt.detalle(votosInt, Math.toIntExact(blancos), concejales, BARRERA_CONCEJALES));
     }
 
     private static Map<String, Object> reparto(Dhondt.Detalle d) {

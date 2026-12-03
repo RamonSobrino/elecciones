@@ -29,6 +29,7 @@ class DatosPruebaTest extends BaseApiTest {
     @Autowired CircunscripcionRepository circunscripciones;
     @Autowired CandidaturaRepository candidaturas;
     @Autowired InterventorRepository interventores;
+    @Autowired ConcejoRepository concejos;
 
     @Test
     void creaMesasInterventoresYCircunscripciones() throws Exception {
@@ -70,6 +71,17 @@ class DatosPruebaTest extends BaseApiTest {
         assertTrue(codigos.contains("33-002-01-003-A") && codigos.contains("33-002-01-003-B"));
         assertFalse(codigos.contains("33-002-01-003-U"));
 
+    }
+
+    @Test
+    void creaLosConcejosConSusConcejales() {
+        assertEquals(78, concejos.count());
+        var porNombre = concejos.findAll().stream().collect(Collectors.toMap(Concejo::getNombre, Concejo::getConcejales));
+        assertEquals(27, porNombre.get("Oviedo"));
+        assertEquals(27, porNombre.get("Gijón"));
+        assertEquals(5, porNombre.get("Pesoz"));
+        // Todo concejo de las mesas tiene su fila en concejo
+        assertTrue(porNombre.keySet().containsAll(mesas.findAll().stream().map(Mesa::getConcejo).collect(Collectors.toSet())));
     }
 
     @Test

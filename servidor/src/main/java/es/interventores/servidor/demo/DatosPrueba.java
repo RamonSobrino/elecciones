@@ -53,6 +53,7 @@ public class DatosPrueba implements ApplicationRunner {
     private final String claveCoordinacion;
     private final CircunscripcionRepository circunscripciones;
     private final MesaRepository mesas;
+    private final ConcejoRepository concejosRepo;
     private final CandidaturaRepository candidaturas;
     private final InterventorRepository interventores;
     private final PasswordEncoder encoder;
@@ -62,20 +63,21 @@ public class DatosPrueba implements ApplicationRunner {
                        @Value("${interventores.clave-prueba:}") String clavePrueba,
                        @Value("${interventores.clave-coordinacion:}") String claveCoordinacion,
                        CircunscripcionRepository circunscripciones, MesaRepository mesas,
-                       CandidaturaRepository candidaturas, InterventorRepository interventores,
+                       ConcejoRepository concejosRepo, CandidaturaRepository candidaturas, InterventorRepository interventores,
                        PasswordEncoder encoder, TransactionTemplate tx) {
         this.activo = activo;
         this.clavePrueba = clavePrueba;
         this.claveCoordinacion = claveCoordinacion;
         this.circunscripciones = circunscripciones;
         this.mesas = mesas;
+        this.concejosRepo = concejosRepo;
         this.candidaturas = candidaturas;
         this.interventores = interventores;
         this.encoder = encoder;
         this.tx = tx;
     }
 
-    record Concejo(String ine, String nombre, String circunscripcion, int censo) {}
+    record FilaConcejo(String ine, String nombre, String circunscripcion, int censo, int concejales) {}
 
     /** Una mesa lista para crear: sección censal, letra y censo. */
     record MesaCsv(String ine, String distrito, String seccion, String mesa, int censo) {}
@@ -85,14 +87,21 @@ public class DatosPrueba implements ApplicationRunner {
         if (!activo) return;
         exigirClave("interventores.clave-prueba (variable CLAVE_PRUEBA)", clavePrueba);
         exigirClave("interventores.clave-coordinacion (variable CLAVE_COORDINACION)", claveCoordinacion);
-        Map<String, Concejo> concejos = leerConcejos();
+        Map<String, FilaConcejo> concejos = leerConcejos();
         List<MesaCsv> filasMesas = leerMesas();
 
         tx.executeWithoutResult(s -> {
             if (circunscripciones.count() > 0 || interventores.count() > 0) {
-                log.info("Datos de prueba: la base ya tiene datos, no se crea nada");
+                // Despliegues anteriores a la tabla concejo: se completa solo esa tabla.
+                if (concejosRepo.count() == 0 && mesas.count() > 0) {
+                    concejosRepo.saveAll(filasConcejo(concejos));
+                    log.info("Datos de prueba: creados {} concejos con su número de concejales", concejos.size());
+                } else {
+                    log.info("Datos de prueba: la base ya tiene datos, no se crea nada");
+                }
                 return;
             }
+            concejosRepo.saveAll(filasConcejo(concejos));
             Map<String, Circunscripcion> circ = new HashMap<>();
             circ.put("Central", circunscripciones.save(new Circunscripcion("Central", 34)));
             circ.put("Occidental", circunscripciones.save(new Circunscripcion("Occidental", 6)));
@@ -108,7 +117,7 @@ public class DatosPrueba implements ApplicationRunner {
 
             List<Mesa> todas = new ArrayList<>();
             for (MesaCsv f : filasMesas) {
-                Concejo c = concejos.get(f.ine());
+                FilaConcejo c = concejos.get(f.ine());
                 if (c == null) throw new IllegalStateException("Concejo desconocido en el CSV de mesas: " + f.ine());
                 Circunscripcion cir = circ.get(c.circunscripcion());
                 if (cir == null) throw new IllegalStateException("Circunscripción desconocida en el CSV: " + c.circunscripcion());
@@ -135,6 +144,11 @@ public class DatosPrueba implements ApplicationRunner {
             log.info("Datos de prueba creados: {} mesas, {} interventores y {} circunscripciones",
                     guardadas.size(), lista.size() - 1, circ.size());
         });
+    }
+
+    private static List<es.interventores.servidor.dominio.Concejo> filasConcejo(Map<String, FilaConcejo> concejos) {
+        return concejos.values().stream()
+                .map(c -> new es.interventores.servidor.dominio.Concejo(c.ine(), c.nombre(), c.concejales())).toList();
     }
 
     /** Número de mesas de una sección: una por cada 800 electores, redondeando hacia arriba (mínimo 1). */
@@ -171,10 +185,10 @@ public class DatosPrueba implements ApplicationRunner {
         }
     }
 
-    private static Map<String, Concejo> leerConcejos() {
-        Map<String, Concejo> res = new LinkedHashMap<>();
+    private static Map<String, FilaConcejo> leerConcejos() {
+        Map<String, FilaConcejo> res = new LinkedHashMap<>();
         for (String[] p : leerCsv(new ClassPathResource("prueba/concejos-asturias.csv"))) {
-            res.put(p[0], new Concejo(p[0], p[1], p[2], Integer.parseInt(p[3])));
+            res.put(p[0], new FilaConcejo(p[0], p[1], p[2], Integer.parseInt(p[3]), Integer.parseInt(p[4])));
         }
         return res;
     }

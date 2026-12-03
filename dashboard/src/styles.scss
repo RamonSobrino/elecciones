@@ -214,3 +214,46 @@ input, select {
   body { font-size: 18px; }
   .indicador-valor { font-size: 2.4rem; }
 }
+
+/* Ayuntamientos */
+.nota-proy { margin: 0; font-size: 0.85rem; }
+.ficha-concejo, .resumen-concejos { margin-top: 16px; }
+.circ-nombre { font-size: 0.85rem; font-weight: 400; margin-left: 8px; }
+.subtitulo { font-size: 0.85rem; font-weight: 400; margin-left: 8px; }
+.datos-ficha { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 16px; margin-bottom: 12px; }
+.dato { display: flex; flex-direction: column; min-width: 0; }
+.dato-valor { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ficha-concejo .fichas { margin-top: 4px; }
+.tabla-concejos th button.orden { font: inherit; text-transform: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; font-weight: 700; white-space: nowrap; }
+.fila-concejo { cursor: pointer; }
+.fila-concejo:hover, .fila-concejo:focus-visible { background: color-mix(in srgb, var(--acento) 8%, transparent); }
+.fila-concejo.elegida { background: color-mix(in srgb, var(--acento) 14%, transparent); }
+.nombre-c { font-weight: 600; }
+.circ-mini { font-size: 0.75rem; margin-left: 4px; }
+.pct-c { white-space: nowrap; }
+.pct-c .progreso-barra { display: inline-block; width: 60px; vertical-align: middle; margin-right: 8px; }
+.pct-c .progreso-texto { display: inline-block; min-width: 56px; text-align: right; }
+.lider-c { white-space: nowrap; }
+.fichas.compactas { gap: 4px; }
+.fichas.compactas .ficha { padding: 1px 7px; font-size: 0.78rem; border-radius: 5px; white-space: nowrap; }
+@media (max-width: 700px) {
+  .pct-c .progreso-barra { display: none; }
+  .tabla-concejos th, .tabla-concejos td { padding: 4px 4px; font-size: 0.82rem; }
+  .selector { flex-wrap: wrap; width: 100%; }
+  .selector select { flex: 1; min-width: 0; }
+  .ficha-concejo .tabla th { white-space: normal; font-size: 0.7rem; }
+  .ficha-concejo .tabla th, .ficha-concejo .tabla td { padding: 4px 4px; }
+  .tabla-concejos, .tabla-concejos tbody { display: block; }
+  .tabla-concejos thead { display: block; }
+  .tabla-concejos thead tr { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 4px 0; }
+  .tabla-concejos thead th:nth-child(3) { display: none; }
+  .tabla-concejos thead th { border: 0; padding: 0; }
+  .tabla-concejos tr.fila-concejo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 6px 0; border-bottom: 1px solid var(--borde); }
+  .tabla-concejos tr.fila-concejo td { border: 0; padding: 0; font-size: 0.88rem; }
+  .tabla-concejos tr.fila-concejo td:nth-child(3) { grid-column: 1; grid-row: 2; }
+  .tabla-concejos tr.fila-concejo td:nth-child(2) { grid-column: 2; grid-row: 1; text-align: right; }
+  .tabla-concejos tr.fila-concejo td:nth-child(4) { grid-column: 1 / -1; grid-row: 3; }
+  .tabla-concejos tr.fila-concejo td:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .circ-mini { display: inline; margin-left: 4px; }
+  .lider-c { white-space: normal; }
+}
