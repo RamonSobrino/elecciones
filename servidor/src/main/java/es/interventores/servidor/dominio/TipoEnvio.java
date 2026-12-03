@@ -7,7 +7,10 @@ public enum TipoEnvio {
     PARTICIPACION_14(14),
     PARTICIPACION_16(16),
     PARTICIPACION_18(18),
-    ESCRUTINIO(0);
+    /** Escrutinio autonómico (el nombre se conserva por compatibilidad). */
+    ESCRUTINIO(0),
+    /** Escrutinio municipal: candidaturas propias del concejo de la mesa. */
+    ESCRUTINIO_MUNICIPAL(0);
 
     /** Los cuatro cortes de participación, por orden de hora. */
     public static final List<TipoEnvio> PARTICIPACIONES =
@@ -20,5 +23,7 @@ public enum TipoEnvio {
     /** Hora de la lectura (12, 14, 16 o 18); 0 para el escrutinio. */
     public int hora() { return hora; }
 
-    public boolean esParticipacion() { return this != ESCRUTINIO; }
+    public boolean esEscrutinio() { return this == ESCRUTINIO || this == ESCRUTINIO_MUNICIPAL; }
+
+    public boolean esParticipacion() { return !esEscrutinio(); }
 }

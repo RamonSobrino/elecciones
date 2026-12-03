@@ -8,7 +8,8 @@ const TIPOS: { valor: TipoPendiente; texto: string }[] = [
   { valor: 'PARTICIPACION_14', texto: 'Participación 14 h' },
   { valor: 'PARTICIPACION_16', texto: 'Participación 16 h' },
   { valor: 'PARTICIPACION_18', texto: 'Participación 18 h' },
-  { valor: 'ESCRUTINIO', texto: 'Escrutinio' },
+  { valor: 'ESCRUTINIO', texto: 'Escrutinio autonómico' },
+  { valor: 'ESCRUTINIO_MUNICIPAL', texto: 'Escrutinio municipal' },
 ];
 
 @Component({

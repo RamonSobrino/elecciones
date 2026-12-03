@@ -58,16 +58,20 @@ public class ServicioPanel {
 
     /** Totales de un ámbito (el "Bloque" del contrato). */
     private static final class Acumulador {
-        int mesas, mesasEscrutadas;
-        long censo, censoEscrutado, votantes, blancos, nulos;
+        int mesas, mesasEscrutadas, mesasEscrutadasMunicipal;
+        long censo, censoEscrutado, censoEscrutadoMunicipal, votantes, blancos, nulos;
         /** Por lectura de participación (12, 14, 16, 18): mesas que la han enviado, su censo y sus votantes. */
         final int[] mesasP = new int[4];
         final long[] censoP = new long[4];
         final long[] votantesP = new long[4];
         final Map<String, Long> votos = new LinkedHashMap<>();
 
-        void sumar(Mesa m, Envio[] p, Envio esc) {
+        void sumar(Mesa m, Envio[] p, Envio esc, Envio escMunicipal) {
             mesas++;
+            if (escMunicipal != null) {
+                mesasEscrutadasMunicipal++;
+                censoEscrutadoMunicipal += m.getCenso();
+            }
             censo += m.getCenso();
             for (int i = 0; i < p.length; i++) {
                 if (p[i] != null) { mesasP[i]++; censoP[i] += m.getCenso(); votantesP[i] += p[i].getVotantes(); }
@@ -84,6 +88,7 @@ public class ServicioPanel {
 
         void sumar(Acumulador o) {
             mesas += o.mesas; mesasEscrutadas += o.mesasEscrutadas;
+            mesasEscrutadasMunicipal += o.mesasEscrutadasMunicipal; censoEscrutadoMunicipal += o.censoEscrutadoMunicipal;
             for (int i = 0; i < mesasP.length; i++) {
                 mesasP[i] += o.mesasP[i]; censoP[i] += o.censoP[i]; votantesP[i] += o.votantesP[i];
             }
@@ -107,6 +112,8 @@ public class ServicioPanel {
             destino.put("blancos", blancos);
             destino.put("nulos", nulos);
             destino.put("votos", votos);
+            destino.put("mesasEscrutadasMunicipal", mesasEscrutadasMunicipal);
+            destino.put("censoEscrutadoMunicipal", censoEscrutadoMunicipal);
             return destino;
         }
     }
@@ -127,8 +134,13 @@ public class ServicioPanel {
 
     @Transactional(readOnly = true)
     Map<String, Object> calcular(long version) {
-        List<Candidatura> cands = candidaturas.findAllByOrderByOrdenAscSiglasAsc();
+        List<Candidatura> cands = candidaturas.autonomicas();
         List<String> siglas = cands.stream().map(Candidatura::getSiglas).toList();
+
+        Map<String, List<Candidatura>> municipalesDeConcejo = new HashMap<>();
+        for (Candidatura c : candidaturas.todasMunicipales()) {
+            municipalesDeConcejo.computeIfAbsent(c.getConcejo().getNombre(), k -> new ArrayList<>()).add(c);
+        }
 
         Map<Long, Map<TipoEnvio, Envio>> porMesa = new HashMap<>();
         for (Envio e : envios.vigentes()) {
@@ -159,6 +171,9 @@ public class ServicioPanel {
             List<Map<String, Object>> listaConcejos = new ArrayList<>();
             for (var entrada : porConcejo.entrySet()) {
                 Acumulador totalConcejo = nuevo(siglas);
+                List<Candidatura> municipales = municipalesDeConcejo.getOrDefault(entrada.getKey(), List.of());
+                List<String> siglasMunicipales = municipales.stream().map(Candidatura::getSiglas).toList();
+                Acumulador municipal = nuevo(siglasMunicipales);
                 List<Map<String, Object>> listaMesas = new ArrayList<>();
                 entrada.getValue().sort(Comparator.comparing(Mesa::getCodigo));
                 for (Mesa m : entrada.getValue()) {
@@ -166,7 +181,14 @@ public class ServicioPanel {
                     Envio[] p = new Envio[TipoEnvio.PARTICIPACIONES.size()];
                     for (int i = 0; i < p.length; i++) p[i] = d.get(TipoEnvio.PARTICIPACIONES.get(i));
                     Envio esc = d.get(TipoEnvio.ESCRUTINIO);
-                    totalConcejo.sumar(m, p, esc);
+                    Envio escM = d.get(TipoEnvio.ESCRUTINIO_MUNICIPAL);
+                    totalConcejo.sumar(m, p, esc, escM);
+                    if (escM != null) {
+                        municipal.votantes += escM.getVotantes();
+                        municipal.blancos += nz(escM.getVotosBlancos());
+                        municipal.nulos += nz(escM.getVotosNulos());
+                        escM.getVotosCandidaturas().forEach((s, v) -> municipal.votos.merge(s, (long) v, Long::sum));
+                    }
                     Map<String, Object> mm = new LinkedHashMap<>();
                     mm.put("codigo", m.getCodigo());
                     mm.put("colegio", m.getColegio());
@@ -177,6 +199,7 @@ public class ServicioPanel {
                         mm.put("p" + TipoEnvio.PARTICIPACIONES.get(i).hora(), votantes(p[i]));
                     }
                     mm.put("escrutinio", esc == null ? null : escrutinio(esc, siglas));
+                    mm.put("escrutinioMunicipal", escM == null ? null : escrutinio(escM, siglasMunicipales));
                     listaMesas.add(mm);
                 }
                 totalCirc.sumar(totalConcejo);
@@ -186,7 +209,16 @@ public class ServicioPanel {
                 cj.put("ine", legal == null ? null : legal.getIne());
                 cj.put("concejales", legal == null ? null : legal.getConcejales());
                 totalConcejo.aMapa(cj);
-                cj.put("repartoConcejales", legal == null ? null : repartoConcejales(totalConcejo.votos, totalConcejo.blancos, legal.getConcejales()));
+                cj.put("candidaturasMunicipales", candidaturasSalida(municipales));
+                Map<String, Object> mun = new LinkedHashMap<>();
+                mun.put("mesasEscrutadas", totalConcejo.mesasEscrutadasMunicipal);
+                mun.put("censoEscrutado", totalConcejo.censoEscrutadoMunicipal);
+                mun.put("votantes", municipal.votantes);
+                mun.put("blancos", municipal.blancos);
+                mun.put("nulos", municipal.nulos);
+                mun.put("votos", municipal.votos);
+                cj.put("municipal", mun);
+                cj.put("repartoConcejales", legal == null ? null : repartoConcejales(municipal.votos, municipal.blancos, legal.getConcejales()));
                 // En el concejo la clave "mesas" (que en el Bloque es un número) lleva la lista de mesas del contrato.
                 cj.put("mesas", listaMesas);
                 listaConcejos.add(cj);
@@ -212,14 +244,7 @@ public class ServicioPanel {
         Map<String, Object> panel = new LinkedHashMap<>();
         panel.put("version", version);
         panel.put("generadoEn", Instant.now().toString());
-        List<Map<String, Object>> listaCands = new ArrayList<>();
-        for (Candidatura c : cands) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("siglas", c.getSiglas());
-            m.put("nombre", c.getNombre());
-            m.put("orden", c.getOrden());
-            listaCands.add(m);
-        }
+        List<Map<String, Object>> listaCands = candidaturasSalida(cands);
         panel.put("barreraConcejales", BARRERA_CONCEJALES);
         panel.put("candidaturas", listaCands);
         Map<String, Object> ast = new LinkedHashMap<>();
@@ -230,9 +255,21 @@ public class ServicioPanel {
         return panel;
     }
 
+    private static List<Map<String, Object>> candidaturasSalida(List<Candidatura> cands) {
+        List<Map<String, Object>> lista = new ArrayList<>();
+        for (Candidatura c : cands) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("siglas", c.getSiglas());
+            m.put("nombre", c.getNombre());
+            m.put("orden", c.getOrden());
+            lista.add(m);
+        }
+        return lista;
+    }
+
     /**
-     * Proyección de concejales con los votos autonómicos escrutados del concejo: D'Hondt con barrera del 5 % de los
-     * votos válidos del municipio (LOREG art. 180). No es un resultado municipal.
+     * Reparto de concejales con los votos del escrutinio municipal del concejo: D'Hondt con barrera del 5 % de los
+     * votos válidos del municipio (LOREG art. 180).
      */
     static Map<String, Object> repartoConcejales(Map<String, Long> votos, long blancos, int concejales) {
         Map<String, Integer> votosInt = new LinkedHashMap<>();

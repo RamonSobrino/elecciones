@@ -29,7 +29,7 @@ public class ServicioResultados {
     public record ResultadoMesa(String mesa, String concejo, String circunscripcion, int censo,
                                 Integer participacion12, Integer participacion14,
                                 Integer participacion16, Integer participacion18, Integer votantesEscrutinio,
-                                Integer versionEscrutinio) {}
+                                Integer versionEscrutinio, Integer votantesEscrutinioMunicipal) {}
 
     public record Resumen(Totales asturias, Map<String, Totales> porCircunscripcion, List<ResultadoMesa> mesas) {}
 
@@ -49,7 +49,7 @@ public class ServicioResultados {
         for (Envio e : envios.vigentes()) {
             porMesa.computeIfAbsent(e.getMesa().getId(), k -> new EnumMap<>(TipoEnvio.class)).put(e.getTipo(), e);
         }
-        List<String> siglas = candidaturas.findAllByOrderByOrdenAscSiglasAsc().stream()
+        List<String> siglas = candidaturas.autonomicas().stream()
                 .map(Candidatura::getSiglas).toList();
 
         Acumulador total = nuevo(siglas);
@@ -76,7 +76,8 @@ public class ServicioResultados {
             filas.add(new ResultadoMesa(m.getCodigo(), m.getConcejo(), circ, m.getCenso(),
                     votantes(datos.get(TipoEnvio.PARTICIPACION_12)), votantes(datos.get(TipoEnvio.PARTICIPACION_14)),
                     votantes(datos.get(TipoEnvio.PARTICIPACION_16)), votantes(datos.get(TipoEnvio.PARTICIPACION_18)),
-                    votantes(esc), esc == null ? null : esc.getVersion()));
+                    votantes(esc), esc == null ? null : esc.getVersion(),
+                    votantes(datos.get(TipoEnvio.ESCRUTINIO_MUNICIPAL))));
         }
 
         Map<String, Totales> circs = new LinkedHashMap<>();

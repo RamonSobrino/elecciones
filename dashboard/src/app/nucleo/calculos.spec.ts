@@ -10,6 +10,7 @@ import {
   ultimaParticipacion,
   porcentaje,
   progresoEscrutinio,
+  progresoMunicipal,
   votosValidos,
 } from './calculos';
 
@@ -39,6 +40,16 @@ describe('cálculos del panel', () => {
     const b = bloque();
     expect(participacion(b, 14)).toEqual({ pct: 20, mesas: 4, mesasTotal: 10 });
     expect(participacion(b, 18).pct).toBeNull();
+  });
+
+  it('progreso municipal y pendiente de escrutinio municipal', () => {
+    const p = progresoMunicipal(bloque({ mesasEscrutadasMunicipal: 2, censoEscrutadoMunicipal: 1000 }));
+    expect(p.pctMesas).toBe(20);
+    expect(progresoMunicipal(bloque()).pctMesas).toBe(0);
+    const m: Mesa = { codigo: 'x', colegio: 'c', censo: 100, p14: null, p18: null, escrutinio: { votantes: 1, blancos: 0, nulos: 0, votos: {} } };
+    expect(estaPendiente(m, 'ESCRUTINIO_MUNICIPAL')).toBe(true);
+    expect(estaPendiente({ ...m, escrutinioMunicipal: m.escrutinio }, 'ESCRUTINIO_MUNICIPAL')).toBe(false);
+    expect(estaPendiente(m, 'ESCRUTINIO')).toBe(false);
   });
 
   it('participación a las 12 y a las 16, y campos ausentes como sin datos', () => {

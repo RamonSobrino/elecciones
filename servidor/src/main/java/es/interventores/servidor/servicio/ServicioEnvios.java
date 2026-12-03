@@ -80,7 +80,17 @@ public class ServicioEnvios {
             throw new ErrorDeDatos(HttpStatus.FORBIDDEN, "No tienes asignada la mesa " + datos.mesa() + ".");
         }
 
-        Set<String> siglas = candidaturas.findAll().stream().map(Candidatura::getSiglas).collect(Collectors.toSet());
+        Set<String> siglas;
+        if (datos.tipo() == TipoEnvio.ESCRUTINIO_MUNICIPAL) {
+            siglas = candidaturas.municipalesDe(mesa.getConcejo()).stream().map(Candidatura::getSiglas)
+                    .collect(Collectors.toSet());
+            if (siglas.isEmpty()) {
+                throw new ErrorDeDatos(HttpStatus.UNPROCESSABLE_CONTENT,
+                        "El concejo " + mesa.getConcejo() + " no tiene candidaturas municipales registradas.");
+            }
+        } else {
+            siglas = candidaturas.autonomicas().stream().map(Candidatura::getSiglas).collect(Collectors.toSet());
+        }
         List<String> errores = validador.validar(datos, mesa.getCenso(), siglas);
         if (!errores.isEmpty()) throw new ErrorDeDatos(HttpStatus.UNPROCESSABLE_CONTENT, errores);
     }

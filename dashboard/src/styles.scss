@@ -272,3 +272,6 @@ td.local { text-transform: none; }
 }
 td.codigo { white-space: nowrap; }
 .mesa-id .local small { display: block; font-size: 0.75rem; }
+
+.autonomico { margin-top: 14px; border-top: 1px solid var(--borde, #d8dce2); padding-top: 8px; }
+.autonomico summary { cursor: pointer; font-weight: 600; padding: 4px 0; }

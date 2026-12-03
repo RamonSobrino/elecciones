@@ -65,6 +65,14 @@ local real; la dirección y la localidad también salen del CSV. `i0001`... sigu
 crean si la base está vacía. Si en el servidor estuvieran activos a la vez `DATOS_DEMO` y `DATOS_PRUEBA`, gana la demo
 y no se crean los de prueba. Sin ese CSV, el servidor estima las mesas desde las secciones de 2023 (1.456 mesas).
 
+## Dos elecciones
+
+Las autonómicas y las municipales son el mismo día en las mismas mesas, así que cada mesa tiene dos escrutinios
+(`ESCRUTINIO`, autonómico, y `ESCRUTINIO_MUNICIPAL`) y una sola participación común. Los datos de prueba crean
+candidaturas municipales ficticias por concejo: PSOE, PP, VOX e IU-CXA en todos, FORO con censo >= 5.000, PODEMOS con
+censo >= 20.000 y una agrupación local `AV` ("Agrupación vecinal de <concejo>"). En el panel, `repartoConcejales` sale
+del escrutinio municipal real y ya no es una proyección del voto autonómico (ver `docs/dashboard.md`).
+
 ## Simular carga
 
 Solo necesita Python 3:
@@ -74,9 +82,11 @@ python3 simular.py --url http://localhost:8099/api --clave '<CLAVE_PRUEBA>' \
     --interventores 200 --hilos 20 --fase todo --coordinacion-clave '<CLAVE_COORDINACION>'
 ```
 
-Fases: `participacion12`, `participacion14`, `participacion16`, `participacion18`, `escrutinio` o `todo` (todas, en ese
-orden). Los votantes crecen con la hora: ~12 % del censo a las 12 h, ~22 % a las 14 h, ~33 % a las 16 h, ~45 % a las
-18 h y ~58 % en el escrutinio. Imprime los códigos HTTP y los tiempos, y con
+Fases: `participacion12`, `participacion14`, `participacion16`, `participacion18`, `escrutinio` (autonómico),
+`escrutinio_municipal` o `todo` (todas, en ese orden). Los votantes crecen con la hora: ~12 % del censo a las 12 h,
+~22 % a las 14 h, ~33 % a las 16 h, ~45 % a las 18 h y ~58 % en el escrutinio. El municipal usa las
+`candidaturasMunicipales` que `/mis-mesas` da para cada mesa y unos votantes parecidos a los del autonómico (±2 %, sin
+pasar del censo); conviene lanzar `escrutinio` antes (con `todo` ya va en ese orden). Imprime los códigos HTTP y los tiempos, y con
 `--coordinacion-clave` un resumen de `GET /resultados`. Los 503 se reintentan con el mismo uuid. Repetir una fase
 envía correcciones (nuevas versiones), no duplicados.
 

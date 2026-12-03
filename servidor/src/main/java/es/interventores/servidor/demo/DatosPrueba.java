@@ -103,7 +103,7 @@ public class DatosPrueba implements ApplicationRunner {
                 }
                 return;
             }
-            concejosRepo.saveAll(filasConcejo(concejos));
+            List<Concejo> guardados = concejosRepo.saveAll(filasConcejo(concejos));
             Map<String, Circunscripcion> circ = new HashMap<>();
             circ.put("Central", circunscripciones.save(new Circunscripcion("Central", 34)));
             circ.put("Occidental", circunscripciones.save(new Circunscripcion("Occidental", 6)));
@@ -116,6 +116,8 @@ public class DatosPrueba implements ApplicationRunner {
                     new Candidatura("IU-CXA", "IU-Convocatoria por Asturies", 4),
                     new Candidatura("FORO", "Foro Asturias", 5),
                     new Candidatura("PODEMOS", "Podemos Asturies", 6)));
+
+            candidaturas.saveAll(candidaturasMunicipales(guardados, concejos));
 
             List<Mesa> todas = new ArrayList<>();
             for (MesaCsv f : filasMesas) {
@@ -147,6 +149,28 @@ public class DatosPrueba implements ApplicationRunner {
             log.info("Datos de prueba creados: {} mesas, {} interventores y {} circunscripciones",
                     guardadas.size(), lista.size() - 1, circ.size());
         });
+    }
+
+    /**
+     * Candidaturas municipales ficticias de prueba: PSOE, PP, VOX e IU-CXA en todos los concejos; FORO con censo
+     * de 5.000 o más; PODEMOS con 20.000 o más; y una agrupación vecinal local ("AV") en cada uno.
+     */
+    static List<Candidatura> candidaturasMunicipales(List<Concejo> guardados, Map<String, FilaConcejo> filas) {
+        Map<String, Integer> censoPorIne = new HashMap<>();
+        filas.values().forEach(f -> censoPorIne.put(f.ine(), f.censo()));
+        List<Candidatura> res = new ArrayList<>();
+        for (Concejo c : guardados) {
+            int censo = censoPorIne.getOrDefault(c.getIne(), 0);
+            int orden = 1;
+            res.add(new Candidatura("PSOE", "PSOE", orden++, c));
+            res.add(new Candidatura("PP", "Partido Popular", orden++, c));
+            res.add(new Candidatura("VOX", "Vox", orden++, c));
+            res.add(new Candidatura("IU-CXA", "IU-Convocatoria por Asturies", orden++, c));
+            if (censo >= 5000) res.add(new Candidatura("FORO", "Foro Asturias", orden++, c));
+            if (censo >= 20000) res.add(new Candidatura("PODEMOS", "Podemos Asturies", orden++, c));
+            res.add(new Candidatura("AV", "Agrupación vecinal de " + c.getNombre(), orden, c));
+        }
+        return res;
     }
 
     private static List<es.interventores.servidor.dominio.Concejo> filasConcejo(Map<String, FilaConcejo> concejos) {

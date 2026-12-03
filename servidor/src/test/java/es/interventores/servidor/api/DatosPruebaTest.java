@@ -33,7 +33,8 @@ class DatosPruebaTest extends BaseApiTest {
         assertEquals(1443, todas.size());
         assertEquals(todas.size(), new HashSet<>(todas.stream().map(Mesa::getCodigo).toList()).size(), "códigos únicos");
         assertEquals(3, circunscripciones.count());
-        assertEquals(6, candidaturas.count());
+        assertEquals(6, candidaturas.autonomicas().size());
+        assertEquals(78 * 5 + count(5000) + count(20000), candidaturas.todasMunicipales().size());
         assertEquals(todas.size() + 1, interventores.count());
         assertTrue(interventores.findByUsuario("coordinacion").orElseThrow().isCoordinacion());
         assertTrue(interventores.findByUsuario("i1443").isPresent());
@@ -60,6 +61,29 @@ class DatosPruebaTest extends BaseApiTest {
         assertTrue(todas.stream().allMatch(m -> m.getColegio() != null && !m.getColegio().isBlank()));
         // Algunas mesas oficiales no traen localidad: queda nula
         assertEquals(6, todas.stream().filter(m -> m.getLocalidad() == null).count());
+    }
+
+    private long count(int censoMinimo) {
+        // Concejos con censo >= censoMinimo: FORO (5000) y PODEMOS (20000)
+        String sigla = censoMinimo == 5000 ? "FORO" : "PODEMOS";
+        return candidaturas.todasMunicipales().stream().filter(c -> c.getSiglas().equals(sigla)).count();
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void creaCandidaturasMunicipalesPorConcejo() {
+        var oviedo = candidaturas.municipalesDe("Oviedo");
+        assertEquals(7, oviedo.size());
+        assertEquals(java.util.List.of("PSOE", "PP", "VOX", "IU-CXA", "FORO", "PODEMOS", "AV"),
+                oviedo.stream().map(Candidatura::getSiglas).toList());
+        assertEquals("Agrupación vecinal de Oviedo", oviedo.get(6).getNombre());
+        assertEquals(7, oviedo.get(6).getOrden());
+        var allande = candidaturas.municipalesDe("Allande");
+        assertEquals(5, allande.size());
+        assertEquals("AV", allande.get(4).getSiglas());
+        assertTrue(allande.stream().allMatch(c -> c.getEleccion() == Eleccion.MUNICIPAL));
+        // Las autonómicas no cambian
+        assertTrue(candidaturas.autonomicas().stream().allMatch(c -> c.getConcejo() == null));
     }
 
     @Test

@@ -17,6 +17,28 @@ export function bloqueDe(co: ConcejoApi): Bloque {
   return { ...co, mesas: co.mesas.length };
 }
 
+/**
+ * Escrutinio municipal de un concejo como bloque de totales: mesas y censo del concejo,
+ * y votos, blancos y nulos municipales. Sin datos municipales, todo a cero.
+ */
+export function bloqueMunicipal(co: ConcejoApi): Bloque {
+  const m = co.municipal;
+  return {
+    ...bloqueDe(co),
+    mesasEscrutadas: m?.mesasEscrutadas ?? 0,
+    censoEscrutado: m?.censoEscrutado ?? 0,
+    votantes: m?.votantes ?? 0,
+    blancos: m?.blancos ?? 0,
+    nulos: m?.nulos ?? 0,
+    votos: m?.votos ?? {},
+  };
+}
+
+/** Candidaturas municipales del concejo en el orden oficial. */
+export function candidaturasMunicipalesDe(co: ConcejoApi): Candidatura[] {
+  return [...(co.candidaturasMunicipales ?? [])].sort((a, b) => a.orden - b.orden);
+}
+
 export function concejosPlanos(circs: Circunscripcion[]): ConcejoEnCirc[] {
   return circs.flatMap((c) =>
     c.concejos.map((concejo) => ({ clave: `${c.nombre}|${concejo.nombre}`, circunscripcion: c.nombre, concejo })),
@@ -27,20 +49,20 @@ export interface FilaResumen {
   clave: string;
   nombre: string;
   circunscripcion: string;
-  /** % de mesas escrutadas. */
+  /** % de mesas con escrutinio municipal. */
   pctEscrutado: number;
   lider: { siglas: string; pct: number } | null;
   concejales: number | null;
-  /** Concejales proyectados por candidatura (solo las que tienen alguno), en el orden oficial. */
+  /** Concejales por candidatura municipal (solo las que tienen alguno), en el orden oficial. */
   reparto: { siglas: string; concejales: number }[];
-  /** Concejales de la primera fuerza (0 si no hay proyección). */
+  /** Concejales de la primera fuerza (0 si no hay reparto). */
   concejalesLider: number;
 }
 
-export function resumenConcejos(circs: Circunscripcion[], candidaturas: Candidatura[]): FilaResumen[] {
-  const orden = [...candidaturas].sort((a, b) => a.orden - b.orden).map((c) => c.siglas);
+export function resumenConcejos(circs: Circunscripcion[]): FilaResumen[] {
   return concejosPlanos(circs).map(({ clave, circunscripcion, concejo }) => {
-    const b = bloqueDe(concejo);
+    const orden = candidaturasMunicipalesDe(concejo).map((c) => c.siglas);
+    const b = bloqueMunicipal(concejo);
     const lider = masVotada(b);
     const esc = concejo.repartoConcejales?.escanos ?? {};
     const reparto = orden.filter((s) => (esc[s] ?? 0) > 0).map((s) => ({ siglas: s, concejales: esc[s] }));
@@ -93,6 +115,7 @@ export interface Ficha {
   ine: string | null;
   concejales: number | null;
   mesas: number;
+  /** Escrutinio municipal. */
   mesasEscrutadas: number;
   pctMesas: number;
   pctCenso: number;
@@ -100,13 +123,27 @@ export interface Ficha {
   p14: ParticipacionHora;
   p16: ParticipacionHora;
   p18: ParticipacionHora;
+  /** Resultados municipales por candidatura del ayuntamiento. */
   filas: FilaFicha[];
   blancos: number;
   nulos: number;
   pctBlancos: number;
+  /** Votos válidos municipales: candidaturas + blancos. */
   validos: number;
   reparto: Reparto | null;
   barrera: number;
+  autonomico: FichaAutonomica;
+}
+
+/** Voto autonómico en el concejo (sin concejales). */
+export interface FichaAutonomica {
+  mesasEscrutadas: number;
+  pctMesas: number;
+  filas: { siglas: string; nombre: string; votos: number; pct: number }[];
+  blancos: number;
+  nulos: number;
+  pctBlancos: number;
+  validos: number;
 }
 
 /** Ficha de un concejo por su clave; null si ya no existe en el panel. */
@@ -120,10 +157,12 @@ export function fichaConcejo(
   if (!c) return null;
   const co = c.concejo;
   const b = bloqueDe(co);
+  const m = bloqueMunicipal(co);
   const reparto = co.repartoConcejales ?? null;
   const supera = new Set(reparto?.superanBarrera ?? []);
-  const validos = votosValidos(b);
-  const p = progresoEscrutinio(b);
+  const validos = votosValidos(m);
+  const p = progresoEscrutinio(m);
+  const validosAut = votosValidos(b);
   return {
     clave,
     nombre: co.nombre,
@@ -131,14 +170,14 @@ export function fichaConcejo(
     ine: co.ine ?? null,
     concejales: co.concejales ?? null,
     mesas: b.mesas,
-    mesasEscrutadas: b.mesasEscrutadas,
+    mesasEscrutadas: m.mesasEscrutadas,
     pctMesas: p.pctMesas,
     pctCenso: p.pctCenso,
     p12: participacion(b, 12),
     p14: participacion(b, 14),
     p16: participacion(b, 16),
     p18: participacion(b, 18),
-    filas: filasResultado(b, candidaturas, reparto?.escanos).map((f) => ({
+    filas: filasResultado(m, candidaturasMunicipalesDe(co), reparto?.escanos).map((f) => ({
       siglas: f.siglas,
       nombre: f.nombre,
       votos: f.votos,
@@ -146,11 +185,20 @@ export function fichaConcejo(
       concejales: f.escanos,
       supera: validos === 0 || f.votos === 0 || !reparto || supera.has(f.siglas),
     })),
-    blancos: b.blancos,
-    nulos: b.nulos,
-    pctBlancos: validos > 0 ? (100 * b.blancos) / validos : 0,
+    blancos: m.blancos,
+    nulos: m.nulos,
+    pctBlancos: validos > 0 ? (100 * m.blancos) / validos : 0,
     validos,
     reparto,
     barrera,
+    autonomico: {
+      mesasEscrutadas: b.mesasEscrutadas,
+      pctMesas: progresoEscrutinio(b).pctMesas,
+      filas: filasResultado(b, candidaturas).map((f) => ({ siglas: f.siglas, nombre: f.nombre, votos: f.votos, pct: f.pct })),
+      blancos: b.blancos,
+      nulos: b.nulos,
+      pctBlancos: validosAut > 0 ? (100 * b.blancos) / validosAut : 0,
+      validos: validosAut,
+    },
   };
 }

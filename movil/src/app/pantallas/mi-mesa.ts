@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ETIQUETA_TIPO, Envio, horaDeTipo, horaSugerida, MisMesas, TIPOS, TipoEnvio } from '../dominio/modelos';
+import { ETIQUETA_TIPO, Envio, horaDeTipo, horaSugerida, Mesa, MisMesas, TIPOS, TIPOS_PARTICIPACION, TipoEnvio } from '../dominio/modelos';
 import { ColaEnvios } from '../envios/cola-envios';
 import { ApiServidor } from '../nucleo/api-servidor';
 import { Sesion } from '../nucleo/sesion';
@@ -35,7 +35,12 @@ import { Sesion } from '../nucleo/sesion';
                   <div class="error">{{ motivo }}</div>
                 }
               </div>
-              <a class="boton" [routerLink]="ruta(m.codigo, t)">{{ estado(m.codigo, t).clase === 'sin' ? 'Enviar' : 'Enviar de nuevo' }}</a>
+              @if (t === 'ESCRUTINIO_MUNICIPAL' && !tieneMunicipales(m)) {
+                <span class="aviso-local" role="status">Sin candidaturas municipales: actualiza.</span>
+                <button class="boton" disabled>Enviar</button>
+              } @else {
+                <a class="boton" [routerLink]="ruta(m.codigo, t)">{{ estado(m.codigo, t).clase === 'sin' ? 'Enviar' : 'Enviar de nuevo' }}</a>
+              }
             </div>
           }
         </section>
@@ -87,12 +92,17 @@ export class MiMesa {
 
   /** Participación que toca enviar ahora en esta mesa. */
   protected sugerida(mesa: string): TipoEnvio {
-    const enviadas = TIPOS.filter((t) => t !== 'ESCRUTINIO' && this.ultimos().has(`${mesa}|${t}`));
+    const enviadas = TIPOS_PARTICIPACION.filter((t) => this.ultimos().has(`${mesa}|${t}`));
     return `PARTICIPACION_${horaSugerida(new Date(), enviadas)}` as TipoEnvio;
+  }
+
+  protected tieneMunicipales(m: Mesa): boolean {
+    return (m.candidaturasMunicipales?.length ?? 0) > 0;
   }
 
   protected ruta(mesa: string, tipo: TipoEnvio): string[] {
     if (tipo === 'ESCRUTINIO') return ['/mesa', mesa, 'escrutinio'];
+    if (tipo === 'ESCRUTINIO_MUNICIPAL') return ['/mesa', mesa, 'escrutinio-municipal'];
     return ['/mesa', mesa, 'participacion', String(horaDeTipo(tipo))];
   }
 

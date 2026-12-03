@@ -38,7 +38,6 @@ import { colorCandidatura } from '../nucleo/colores';
           </select>
         </label>
       </div>
-      <p class="suave nota-proy">Proyección con los votos autonómicos; no es un resultado municipal.</p>
     </section>
 
     @if (ficha(); as f) {
@@ -51,7 +50,7 @@ import { colorCandidatura } from '../nucleo/colores';
         <div class="datos-ficha">
           <div class="dato">
             <span class="dato-valor">{{ pct(f.pctMesas) }}</span>
-            <span class="suave">escrutado · {{ f.mesasEscrutadas }}/{{ f.mesas }} mesas</span>
+            <span class="suave">escrutado municipal · {{ f.mesasEscrutadas }}/{{ f.mesas }} mesas</span>
           </div>
           <div class="dato">
             <span class="dato-valor">{{ pct(f.pctCenso) }}</span>
@@ -83,7 +82,7 @@ import { colorCandidatura } from '../nucleo/colores';
             <span [style.flex-grow]="sinRepartir(f)" class="vacio"></span>
           </div>
         } @else {
-          <p class="suave">Sin número de concejales para este concejo: no hay proyección.</p>
+          <p class="suave">Sin número de concejales para este concejo: no hay reparto.</p>
         }
 
         <div class="tabla-scroll"><table class="tabla compacta">
@@ -115,7 +114,27 @@ import { colorCandidatura } from '../nucleo/colores';
           </p>
           <p class="reparto">{{ ultimo(f) }}</p>
         }
-        <p class="suave pie">Proyección con los votos autonómicos; no es un resultado municipal.</p>
+
+        <details class="autonomico">
+          <summary>Voto autonómico en este concejo</summary>
+          <p class="suave pie">{{ f.autonomico.mesasEscrutadas }}/{{ f.mesas }} mesas con escrutinio autonómico ({{ pct(f.autonomico.pctMesas) }})</p>
+          <div class="tabla-scroll"><table class="tabla compacta">
+            <thead>
+              <tr><th>Candidatura</th><th class="num">Votos</th><th class="num">% válidos</th></tr>
+            </thead>
+            <tbody>
+              @for (x of f.autonomico.filas; track x.siglas) {
+                <tr>
+                  <td><span class="muestra" [style.background]="color(x.siglas)"></span>{{ x.siglas }}</td>
+                  <td class="num">{{ num(x.votos) }}</td>
+                  <td class="num">{{ pct(x.pct) }}</td>
+                </tr>
+              }
+              <tr class="tenue"><td>Blancos</td><td class="num">{{ num(f.autonomico.blancos) }}</td><td class="num">{{ pct(f.autonomico.pctBlancos) }}</td></tr>
+              <tr class="tenue"><td>Nulos</td><td class="num">{{ num(f.autonomico.nulos) }}</td><td></td></tr>
+            </tbody>
+          </table></div>
+        </details>
       </section>
     }
 
@@ -125,7 +144,7 @@ import { colorCandidatura } from '../nucleo/colores';
         <thead>
           <tr>
             <th [attr.aria-sort]="aria('nombre')"><button type="button" class="orden" (click)="ordenar('nombre')">Concejo{{ flecha('nombre') }}</button></th>
-            <th [attr.aria-sort]="aria('escrutado')"><button type="button" class="orden" (click)="ordenar('escrutado')">% escrutado{{ flecha('escrutado') }}</button></th>
+            <th [attr.aria-sort]="aria('escrutado')"><button type="button" class="orden" (click)="ordenar('escrutado')">% escrutado municipal{{ flecha('escrutado') }}</button></th>
             <th>Más votada</th>
             <th [attr.aria-sort]="aria('concejales')"><button type="button" class="orden" (click)="ordenar('concejales')">Concejales{{ flecha('concejales') }}</button></th>
           </tr>
@@ -187,7 +206,7 @@ export class Ayuntamientos {
       .filter((g) => g.concejos.length > 0);
   });
 
-  private readonly resumen = computed(() => resumenConcejos(this.circunscripciones(), this.candidaturas()));
+  private readonly resumen = computed(() => resumenConcejos(this.circunscripciones()));
 
   protected readonly filas = computed(() =>
     ordenarResumen(this.resumen(), this.criterio(), this.ascendente(), this.busqueda()),

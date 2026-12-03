@@ -25,6 +25,7 @@ interface FilaMesa {
   censo: string;
   horas: (string | null)[];
   escrutinio: string | null;
+  municipal: string | null;
   votos: string[];
 }
 
@@ -63,7 +64,8 @@ interface FilaConcejo {
             <option value="PARTICIPACION_14">Participación 14 h</option>
             <option value="PARTICIPACION_16">Participación 16 h</option>
             <option value="PARTICIPACION_18">Participación 18 h</option>
-            <option value="ESCRUTINIO">Escrutinio</option>
+            <option value="ESCRUTINIO">Escrutinio autonómico</option>
+            <option value="ESCRUTINIO_MUNICIPAL">Escrutinio municipal</option>
           </select>
         </label>
         <button class="boton" type="button" (click)="plegarTodo()">Plegar todo</button>
@@ -108,7 +110,7 @@ interface FilaConcejo {
                       <tr>
                         <th>Mesa</th><th>Local</th><th class="num">Censo</th>
                         @for (h of horas; track h) { <th>{{ h }} h</th> }
-                        <th>Escrutinio</th>
+                        <th>Esc. autonómico</th><th>Esc. municipal</th>
                         @for (k of candidaturasOrdenadas(); track k.siglas) {
                           <th class="num"><span class="muestra" [style.background]="k.color"></span>{{ k.siglas }}</th>
                         }
@@ -127,12 +129,13 @@ interface FilaConcejo {
                             <td><span class="chip" [class.si]="h !== null">{{ h ?? '—' }}</span></td>
                           }
                           <td><span class="chip" [class.si]="m.escrutinio !== null">{{ m.escrutinio ?? '—' }}</span></td>
+                          <td><span class="chip" [class.si]="m.municipal !== null">{{ m.municipal ?? '—' }}</span></td>
                           @for (v of m.votos; track $index) {
                             <td class="num">{{ v }}</td>
                           }
                         </tr>
                       } @empty {
-                        <tr><td [attr.colspan]="4 + horas.length + candidaturas().length" class="suave">Sin mesas que coincidan.</td></tr>
+                        <tr><td [attr.colspan]="5 + horas.length + candidaturas().length" class="suave">Sin mesas que coincidan.</td></tr>
                       }
                     </tbody>
                   </table>
@@ -249,6 +252,7 @@ export class Arbol {
         return v === null ? null : formatoNumero(v);
       }),
       escrutinio: m.escrutinio ? formatoNumero(m.escrutinio.votantes) : null,
+      municipal: m.escrutinioMunicipal ? formatoNumero(m.escrutinioMunicipal.votantes) : null,
       votos: siglas.map((s) => (m.escrutinio ? formatoNumero(votos[s] ?? 0) : '')),
     };
   }

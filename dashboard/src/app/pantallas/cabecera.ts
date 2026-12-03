@@ -1,5 +1,5 @@
 import { Component, computed, inject, output } from '@angular/core';
-import { formatoNumero, formatoPorcentaje, horaLocal, participaciones, progresoEscrutinio } from '../nucleo/calculos';
+import { formatoNumero, formatoPorcentaje, horaLocal, participaciones, progresoEscrutinio, progresoMunicipal } from '../nucleo/calculos';
 import { PanelServicio } from '../nucleo/panel.servicio';
 import { Sesion } from '../nucleo/sesion';
 
@@ -15,9 +15,14 @@ import { Sesion } from '../nucleo/sesion';
       @if (datos(); as d) {
         <div class="indicadores">
           <div class="indicador">
-            <span class="indicador-nombre">Escrutado</span>
+            <span class="indicador-nombre">Escrutado autonómico</span>
             <strong class="indicador-valor">{{ d.pctMesas }}</strong>
             <span class="indicador-detalle">{{ d.mesasTexto }} mesas · {{ d.pctCenso }} del censo</span>
+          </div>
+          <div class="indicador">
+            <span class="indicador-nombre">Municipal</span>
+            <strong class="indicador-valor">{{ d.pctMunicipal }}</strong>
+            <span class="indicador-detalle">{{ d.mesasMunicipalTexto }} mesas · {{ d.pctCensoMunicipal }} del censo</span>
           </div>
           <div class="participaciones">
             @for (h of d.horas; track h.hora) {
@@ -70,11 +75,15 @@ export class Cabecera {
     const a = this.panel.panel()?.asturias;
     if (!a) return null;
     const p = progresoEscrutinio(a);
+    const mun = progresoMunicipal(a);
     const texto = (v: number | null) => (v === null ? '—' : formatoPorcentaje(v));
     return {
       pctMesas: formatoPorcentaje(p.pctMesas),
       pctCenso: formatoPorcentaje(p.pctCenso),
       mesasTexto: `${formatoNumero(p.mesas)} de ${formatoNumero(p.mesasTotal)}`,
+      pctMunicipal: formatoPorcentaje(mun.pctMesas),
+      pctCensoMunicipal: formatoPorcentaje(mun.pctCenso),
+      mesasMunicipalTexto: `${formatoNumero(mun.mesas)} de ${formatoNumero(mun.mesasTotal)}`,
       horas: participaciones(a).map((h) => ({
         hora: h.hora,
         pct: texto(h.datos.pct),

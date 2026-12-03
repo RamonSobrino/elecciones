@@ -48,6 +48,34 @@ describe('ColaEnvios', () => {
     cola = TestBed.inject(ColaEnvios);
   });
 
+  it('encola y envía un escrutinio municipal con su tipo y las siglas municipales', async () => {
+    const e = await cola.encolar({
+      mesa: '33-044-01-001-A',
+      tipo: 'ESCRUTINIO_MUNICIPAL',
+      votantes: 10,
+      votosBlancos: 1,
+      votosNulos: 1,
+      votosCandidaturas: { PSOE: 5, AV: 3 },
+    });
+    expect(e.tipo).toBe('ESCRUTINIO_MUNICIPAL');
+    await cola.procesar({ forzar: true });
+    expect(canal.enviados).toEqual([e.uuidCliente]);
+    expect(cola.envios()[0].estado).toBe('enviado');
+    expect(cola.envios()[0].votosCandidaturas).toEqual({ PSOE: 5, AV: 3 });
+  });
+
+  it('mantiene el orden con los dos escrutinios de una mesa en la cola offline', async () => {
+    const a = await cola.encolar({ mesa: 'M1', tipo: 'ESCRUTINIO', votantes: 0, votosBlancos: 0, votosNulos: 0, votosCandidaturas: {} });
+    const m = await cola.encolar({ mesa: 'M1', tipo: 'ESCRUTINIO_MUNICIPAL', votantes: 0, votosBlancos: 0, votosNulos: 0, votosCandidaturas: {} });
+    canal.respuestas = [{ resultado: 'reintentar', motivo: 'sin red' }];
+    await cola.procesar({ forzar: true });
+    expect(canal.enviados).toEqual([a.uuidCliente]);
+    expect(cola.pendientes().map((e) => e.tipo)).toEqual(['ESCRUTINIO', 'ESCRUTINIO_MUNICIPAL']);
+    await cola.procesar({ forzar: true });
+    expect(canal.enviados.slice(1)).toEqual([a.uuidCliente, m.uuidCliente]);
+    expect(cola.pendientes()).toEqual([]);
+  });
+
   it('guarda el envío en local como pendiente, con uuid y fecha, antes de enviar', async () => {
     const e = await cola.encolar(datos(10));
     expect(e.estado).toBe('pendiente');

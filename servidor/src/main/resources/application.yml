@@ -10,6 +10,8 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+    # V5 difiere según el motor (índices únicos parciales en PostgreSQL): db/vendor/postgresql o db/vendor/h2.
+    locations: classpath:db/migration,classpath:db/vendor/{vendor}
 
 interventores:
   # Clave para firmar los tokens. Mínimo 32 caracteres. Obligatoria en producción.

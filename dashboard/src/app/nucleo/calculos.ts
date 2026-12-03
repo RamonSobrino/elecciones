@@ -37,6 +37,17 @@ export function progresoEscrutinio(b: Bloque): Progreso {
   };
 }
 
+/** Avance del escrutinio municipal de un ámbito (Asturias, circunscripción o concejo). */
+export function progresoMunicipal(b: Bloque): Progreso {
+  const mesas = b.mesasEscrutadasMunicipal ?? 0;
+  return {
+    mesas,
+    mesasTotal: b.mesas,
+    pctMesas: porcentaje(mesas, b.mesas),
+    pctCenso: porcentaje(b.censoEscrutadoMunicipal ?? 0, b.censo),
+  };
+}
+
 export interface ParticipacionHora {
   /** Porcentaje de votantes sobre el censo de las mesas que han comunicado; null si ninguna lo ha hecho. */
   pct: number | null;
@@ -113,6 +124,8 @@ export function estaPendiente(m: Mesa, tipo: TipoPendiente): boolean {
       return m.p18 == null;
     case 'ESCRUTINIO':
       return m.escrutinio == null;
+    case 'ESCRUTINIO_MUNICIPAL':
+      return m.escrutinioMunicipal == null;
   }
 }
 

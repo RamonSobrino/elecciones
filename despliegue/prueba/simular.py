@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Simulador de carga del entorno de prueba (solo librería estándar de Python 3).
 
-Entra con i0001..iN, consulta /mis-mesas y envía participación (12:00, 14:00, 16:00 y 18:00) y/o escrutinio
-con datos coherentes (votantes <= censo, escrutinio cuadrado con todas las candidaturas).
+Entra con i0001..iN, consulta /mis-mesas y envía participación (12:00, 14:00, 16:00 y 18:00) y/o escrutinio autonómico y municipal con datos coherentes (votantes <= censo, escrutinios cuadrados con todas las
+candidaturas de su elección; las municipales son las del concejo de cada mesa).
 
 Ejemplo:
   python3 simular.py --url http://192.168.1.129:8099/api --clave "$CLAVE_PRUEBA" \
@@ -71,7 +71,8 @@ PARTICIPACION = {
     "participacion16": (16, (0.28, 0.38)),
     "participacion18": (18, (0.40, 0.50)),
 }
-FASES = ["participacion12", "participacion14", "participacion16", "participacion18", "escrutinio"]
+FASES = ["participacion12", "participacion14", "participacion16", "participacion18", "escrutinio",
+         "escrutinio_municipal"]
 
 
 def simular_interventor(n, args, base):
@@ -87,6 +88,7 @@ def simular_interventor(n, args, base):
     siglas = [c["siglas"] for c in mm["candidaturas"]]
     ahora = datetime.now(timezone(timedelta(hours=2))).isoformat(timespec="seconds")
     fases = FASES if args.fase == "todo" else [args.fase]
+    votantes_autonomico = {}
     for mesa in mm["mesas"]:
         censo = mesa["censo"]
         for fase in fases:
@@ -94,6 +96,18 @@ def simular_interventor(n, args, base):
             if fase in PARTICIPACION:
                 hora, (minimo, maximo) = PARTICIPACION[fase]
                 envio.update(tipo="PARTICIPACION_%d" % hora, votantes=int(censo * rnd.uniform(minimo, maximo)))
+            elif fase == "escrutinio_municipal":
+                siglas_m = [c["siglas"] for c in mesa.get("candidaturasMunicipales", [])]
+                if not siglas_m:
+                    continue
+                # Votantes parecidos a los del escrutinio autonómico (±2 %), sin pasar del censo.
+                base_v = votantes_autonomico.get(mesa["codigo"]) or int(censo * rnd.uniform(0.50, 0.66))
+                votantes = min(censo, max(0, int(base_v * rnd.uniform(0.98, 1.02))))
+                blancos = min(votantes, rnd.randint(0, max(1, votantes // 50)))
+                nulos = min(votantes - blancos, rnd.randint(0, max(1, votantes // 80)))
+                votos = repartir(votantes - blancos - nulos, [rnd.random() + 0.05 for _ in siglas_m])
+                envio.update(tipo="ESCRUTINIO_MUNICIPAL", votantes=votantes, votosBlancos=blancos, votosNulos=nulos,
+                             votosCandidaturas=dict(zip(siglas_m, votos)), observaciones="")
             else:
                 votantes = int(censo * rnd.uniform(0.50, 0.66))
                 blancos = min(votantes, rnd.randint(0, max(1, votantes // 50)))
@@ -101,6 +115,7 @@ def simular_interventor(n, args, base):
                 votos = repartir(votantes - blancos - nulos, [rnd.random() + 0.05 for _ in siglas])
                 envio.update(tipo="ESCRUTINIO", votantes=votantes, votosBlancos=blancos, votosNulos=nulos,
                              votosCandidaturas=dict(zip(siglas, votos)), observaciones="")
+                votantes_autonomico[mesa["codigo"]] = votantes
             peticion(base + "/envios", "POST", envio, token)
 
 

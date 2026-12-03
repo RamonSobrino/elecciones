@@ -1,4 +1,4 @@
-import { horaDeTipo, TipoEnvio } from './modelos';
+import { esEscrutinio, horaDeTipo, TipoEnvio } from './modelos';
 
 /** Participación ya enviada de la misma mesa, para comparar horas. */
 export interface ParticipacionPrevia {
@@ -61,7 +61,7 @@ export class ValidadorEnvio {
       errores.push(`Los votantes (${d.votantes}) superan el censo de la mesa (${censo}).`);
     }
 
-    if (d.tipo !== 'ESCRUTINIO') {
+    if (!esEscrutinio(d.tipo)) {
       const traeVotos =
         (d.votosCandidaturas != null && Object.keys(d.votosCandidaturas).length > 0) ||
         (d.votosBlancos != null) ||

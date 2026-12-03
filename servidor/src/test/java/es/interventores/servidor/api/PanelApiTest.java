@@ -86,23 +86,17 @@ class PanelApiTest extends BaseApiTest {
         assertEquals(votosAntesA + 150, JsonPath.<Number>read(d, "$.asturias.votos.PARTIDO-A").intValue());
         assertTrue(JsonPath.<Number>read(d, "$.asturias.mesasEscrutadas").intValue() >= 1);
         assertTrue(JsonPath.<Number>read(d, "$.asturias.escanos.PARTIDO-A").intValue() >= 4);
-        // Concejo (Valdés, 21 concejales en la demo): proyección con barrera del 5 %
+        // Concejo (Valdés, 21 concejales en la demo): el reparto sale del escrutinio municipal, no del autonómico
         assertEquals(5.0, JsonPath.<Double>read(d, "$.barreraConcejales"));
         String cj = "$.circunscripciones[1].concejos[0]";
         assertEquals("33076", JsonPath.read(d, cj + ".ine"));
         assertEquals(21, JsonPath.<Integer>read(d, cj + ".concejales"));
-        String rc = cj + ".repartoConcejales";
-        assertEquals(276, JsonPath.<Integer>read(d, rc + ".validos"));
-        assertEquals(14, JsonPath.<Integer>read(d, rc + ".votosBarrera"));
-        assertEquals(List.of("PARTIDO-A", "PARTIDO-B", "PARTIDO-C"), JsonPath.<List<String>>read(d, rc + ".superanBarrera"));
-        int ca = JsonPath.<Integer>read(d, rc + ".escanos.PARTIDO-A");
-        int cb = JsonPath.<Integer>read(d, rc + ".escanos.PARTIDO-B");
-        int cc = JsonPath.<Integer>read(d, rc + ".escanos.PARTIDO-C");
-        assertEquals(21, ca + cb + cc);
-        assertEquals(12, ca);
-        assertEquals(7, cb);
-        assertEquals(2, cc);
-        assertNotNull(JsonPath.read(d, rc + ".ultimoEscano.siglas"));
+        assertEquals(List.of("PARTIDO-A", "PARTIDO-B", "LOCAL-X"), JsonPath.<List<String>>read(d, cj + ".candidaturasMunicipales[*].siglas"));
+        assertNull(JsonPath.read(d, mesa + ".escrutinioMunicipal"));
+        assertEquals(0, JsonPath.<Integer>read(d, cj + ".municipal.mesasEscrutadas"));
+        assertEquals(0, JsonPath.<Integer>read(d, cj + ".municipal.votos.LOCAL-X"));
+        assertEquals(0, JsonPath.<Integer>read(d, cj + ".mesasEscrutadasMunicipal"));
+        assertEquals(0, JsonPath.<Integer>read(d, cj + ".repartoConcejales.validos"));
         // Sin cambios, la versión es la misma (panel en caché)
         assertEquals(JsonPath.<Number>read(d, "$.version").intValue(), JsonPath.<Number>read(panel(coord), "$.version").intValue());
     }

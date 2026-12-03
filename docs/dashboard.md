@@ -9,6 +9,21 @@ circunscripción > concejo > mesa, mesas pendientes y reparto de escaños D'Hond
 - D'Hondt por circunscripción, barrera del 3 % de los votos válidos (candidaturas + blancos) de la circunscripción.
 - El reparto en caliente se hace sobre los votos escrutados hasta ese momento.
 
+## Dos elecciones el mismo día
+
+Las autonómicas y las municipales se celebran el mismo día en las mismas mesas, y cada mesa tiene **dos escrutinios
+separados** (la participación de las 12, 14, 16 y 18 h es una sola lectura común):
+
+- **Autonómico** (`tipo: ESCRUTINIO`, se conserva el nombre por compatibilidad): candidaturas autonómicas
+  (`candidatura.eleccion = AUTONOMICA`), D'Hondt por circunscripción con barrera del 3 %.
+- **Municipal** (`tipo: ESCRUTINIO_MUNICIPAL`): candidaturas propias de cada concejo
+  (`candidatura.eleccion = MUNICIPAL`, `concejo_id`; las siglas pueden repetirse entre concejos). Los concejales se
+  reparten por D'Hondt con barrera del 5 % de los votos válidos del municipio (LOREG art. 180).
+
+El escrutinio municipal tiene las mismas reglas que el autonómico (votos de todas las candidaturas del concejo de la
+mesa, blancos y nulos, suma = votantes, votantes <= censo). Una sigla que no es municipal de ese concejo, o un
+concejo sin candidaturas municipales, da 422.
+
 ## Datos maestros de mesas
 
 - Fuente: relación de secciones, mesas y locales electorales del BOPA núm. 197 de 12-10-2026 (Cód. 2026-08339,
@@ -34,8 +49,8 @@ circunscripción > concejo > mesa, mesas pendientes y reparto de escaños D'Hond
 {
   "version": 1234,                     // max(envio.id); cambia con cada envío guardado
   "generadoEn": "2026-05-24T21:03:00Z",
-  "barreraConcejales": 5.0,            // barrera de la proyección municipal (LOREG art. 180)
-  "candidaturas": [{"siglas": "PSOE", "nombre": "PSOE", "orden": 1}],
+  "barreraConcejales": 5.0,            // barrera de los concejales (LOREG art. 180)
+  "candidaturas": [{"siglas": "PSOE", "nombre": "PSOE", "orden": 1}],   // solo las AUTONÓMICAS
   "asturias": { ...Bloque, "escanos": {"PSOE": 19, "PP": 17} },
   "circunscripciones": [{
     "nombre": "Central", "escanosEnJuego": 34, "barrera": 3.0,
@@ -51,7 +66,13 @@ circunscripción > concejo > mesa, mesas pendientes y reparto de escaños D'Hond
       "nombre": "Oviedo", ...Bloque,
       "ine": "33044",                 // o null si el concejo no está en la tabla concejo
       "concejales": 27,               // concejales legales; null si no está en la tabla
-      "repartoConcejales": {          // mismo formato que "reparto", con barrera 5.0; null si no hay concejales
+      "candidaturasMunicipales": [{"siglas": "PSOE", "nombre": "PSOE", "orden": 1},
+                                  {"siglas": "AV", "nombre": "Agrupación vecinal de Oviedo", "orden": 7}],
+      "municipal": {                  // totales del escrutinio MUNICIPAL del concejo
+        "mesasEscrutadas": 120, "censoEscrutado": 90000, "votantes": 52000, "blancos": 400, "nulos": 300,
+        "votos": {"PSOE": 20000, "AV": 3000}   // todas las candidaturas municipales (0 si no hay datos)
+      },
+      "repartoConcejales": {          // REAL, calculado con "municipal"; mismo formato que "reparto", barrera 5.0; null si no hay concejales
         "escanos": {"PSOE": 12, "PP": 10}, "validos": 90000, "votosBarrera": 4500,
         "superanBarrera": ["PSOE", "PP"],
         "ultimoEscano": {"siglas": "PP", "cociente": 4100.5},
@@ -63,7 +84,9 @@ circunscripción > concejo > mesa, mesas pendientes y reparto de escaños D'Hond
         "censo": 352,
         "p12": 40, "p14": 80, "p16": 120, "p18": null,   // votantes o null si no ha llegado
         "escrutinio": {"votantes": 540, "blancos": 5, "nulos": 3, "votos": {"PSOE": 200}, "version": 1,
-                       "recibidoEn": "..."}   // o null
+                       "recibidoEn": "..."},  // autonómico, o null
+        "escrutinioMunicipal": {"votantes": 538, "blancos": 4, "nulos": 3, "votos": {"PSOE": 190, "AV": 40},
+                                "version": 1, "recibidoEn": "..."}   // mismo formato, con siglas municipales; o null
       }]
     }]
   }]
@@ -71,7 +94,9 @@ circunscripción > concejo > mesa, mesas pendientes y reparto de escaños D'Hond
 ```
 
 `Bloque` (totales de un ámbito): `mesas`, `censo`, y para cada hora de participación (12, 14, 16 y 18) `mesasHH`,
-`censoHH` y `votantesHH` (p. ej. `mesas12`, `censo12`, `votantes12`), `mesasEscrutadas`, `censoEscrutado`, `votantes`, `blancos`, `nulos`, `votos` (siglas → votos).
+`censoHH` y `votantesHH` (p. ej. `mesas12`, `censo12`, `votantes12`), `mesasEscrutadas`, `censoEscrutado`, `votantes`, `blancos`, `nulos`, `votos` (siglas → votos; todo ello del escrutinio autonómico),
+y `mesasEscrutadasMunicipal` y `censoEscrutadoMunicipal` (mesas con escrutinio municipal y su censo; los votos
+municipales solo se suman por concejo, en `municipal`, porque las candidaturas son distintas en cada uno).
 En `concejos[]` la clave `mesas` es la lista de mesas (el número es su longitud); en Asturias y circunscripciones es el número.
 La participación a una hora es `votantesHH / censoHH` (solo mesas que la han comunicado).
 
@@ -80,10 +105,11 @@ La participación a una hora es `votantesHH / censoHH` (solo mesas que la han co
 
 ### Cálculo por ayuntamientos
 
-En las autonómicas no se reparten escaños por concejo. Para cada concejo el panel añade una **proyección** de
-concejales con los votos autonómicos escrutados: D'Hondt con barrera del 5 % de los votos válidos
-(candidaturas + blancos) del municipio (LOREG art. 180) y el número legal de concejales, que sale de la tabla
-`concejo` (migración `V3__concejo.sql`; `ine`, `nombre`, `concejales`). No es un resultado municipal.
+`repartoConcejales` **ya no es una proyección**: sale del escrutinio municipal real del concejo (`municipal.votos` y
+`municipal.blancos`): D'Hondt con barrera del 5 % de los votos válidos (candidaturas + blancos) del municipio
+(LOREG art. 180) y el número legal de concejales, que sale de la tabla `concejo` (migración `V3__concejo.sql`;
+`ine`, `nombre`, `concejales`). El voto autonómico ya no interviene, y el reparto autonómico tampoco depende del municipal.
+Las candidaturas municipales se guardan en `candidatura` (migración `V5`: `eleccion`, `concejo_id`).
 La tabla `mesa` sigue guardando el nombre del concejo en texto y se une por nombre. Si un concejo no está en
 la tabla, `ine`, `concejales` y `repartoConcejales` son `null`. `DatosPrueba` carga la tabla desde la 5.ª columna
 de `prueba/concejos-asturias.csv` (concejales de 2023) y, en despliegues con mesas pero sin concejos, la completa
@@ -100,10 +126,12 @@ El panel calculado se guarda en memoria por versión.
 
 ### Ya existente
 
-- `GET /coordinacion/mesas-pendientes?tipo=PARTICIPACION_12|PARTICIPACION_14|PARTICIPACION_16|PARTICIPACION_18|ESCRUTINIO`:
+- `GET /coordinacion/mesas-pendientes?tipo=PARTICIPACION_12|PARTICIPACION_14|PARTICIPACION_16|PARTICIPACION_18|ESCRUTINIO|ESCRUTINIO_MUNICIPAL`:
   mesas sin dato (con `codigo`, `concejo`, `colegio`, `localidad`) y teléfono de sus interventores.
-- `GET /mis-mesas` (app móvil): cada mesa lleva también `localidad` y `direccion`.
-- `GET /resultados`: cada mesa lleva `participacion12`, `participacion14`, `participacion16` y `participacion18`.
+- `GET /mis-mesas` (app móvil): cada mesa lleva también `localidad`, `direccion` y `candidaturasMunicipales`
+  (`[{siglas, nombre, orden}]` de su concejo); `candidaturas` sigue siendo la lista autonómica.
+- `GET /resultados`: cada mesa lleva `participacion12`, `participacion14`, `participacion16` y `participacion18`,
+  `votantesEscrutinio` y `votantesEscrutinioMunicipal`. Los totales y escaños son los autonómicos.
 
 ## Web (`dashboard/`, Angular)
 
@@ -113,6 +141,6 @@ El panel calculado se guarda en memoria por versión.
   último escaño y votos que le faltan al siguiente.
 - Árbol circunscripción > concejo > mesa con progreso, búsqueda y filtro de pendientes.
 - Pestaña Ayuntamientos: buscador de concejo, ficha con escrutado, participación, votos por candidatura y
-  proyección de concejales (barrera 5 %), y tabla resumen de los 78 concejos ordenable.
+  reparto de concejales con el escrutinio municipal (barrera 5 %), y tabla resumen de los 78 concejos ordenable.
 - Pendientes por tipo con interventor y teléfono.
 - En el entorno de prueba se sirve en el puerto `PUERTO_DASHBOARD` (8100) con nginx, que reenvía `/api/` al servidor.
