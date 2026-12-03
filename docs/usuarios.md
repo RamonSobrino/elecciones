@@ -4,9 +4,13 @@
 
 | Perfil | Qué puede enviar | Cómo se le asigna |
 |---|---|---|
-| `INTERVENTOR` | Datos de las mesas que tiene asignadas (normalmente una) | Tabla `asignacion` (usuario ↔ mesa) |
+| `INTERVENTOR` | Datos de **su mesa** (como mucho una; 0 = sin asignar) | Tabla `asignacion` (usuario ↔ mesa), única por usuario |
 | `APODERADO` | Datos de **todas** las mesas de sus concejos | Tabla `apoderado_concejo` (usuario ↔ concejo) |
 | `COORDINACION` | Cualquier mesa; ve el panel y gestiona usuarios | No se crea ni modifica por la API |
+
+**Un interventor tiene como mucho una mesa.** Coordinación puede cambiarla por otra, nunca darle varias (una mesa sí
+puede tener varios interventores). Migración `V7__interventor_una_mesa.sql`: conserva la de menor `mesa_id` si había
+duplicados y crea el índice único `ux_asignacion_interventor` sobre `asignacion(interventor_id)`.
 
 La tabla `interventor` es la de usuarios (nombre por compatibilidad). Migración `V6__usuarios_apoderados.sql`: añade
 `perfil`, `apellidos`, `dni`, `email`, `notas`, `debe_cambiar_password` y la tabla `apoderado_concejo`. La columna
@@ -50,7 +54,7 @@ Errores con el formato habitual: `{"errores": ["..."]}`.
 ### Gestión (solo coordinación)
 
 `Usuario` = `{id, usuario, perfil, nombre, apellidos, dni, telefono, email, notas, activo, debeCambiarPassword,
-mesas: [{codigo, concejo, colegio}], concejos: [{ine, nombre}]}`.
+mesa: {codigo, concejo, colegio} | null, mesas: [{codigo, concejo, colegio}] (0 o 1, por compatibilidad), concejos: [{ine, nombre}]}`.
 
 | Llamada | Resultado |
 |---|---|
@@ -58,7 +62,8 @@ mesas: [{codigo, concejo, colegio}], concejos: [{ine, nombre}]}`.
 | `GET /coordinacion/usuarios/{id}` | `Usuario`; 404 si no existe |
 | `POST /coordinacion/usuarios {usuario, perfil, nombre, apellidos?, dni?, telefono?, email?, notas?}` | 201 `{usuario: Usuario, passwordTemporal}`. `usuario`: `[a-z0-9._-]{3,64}` (400 si no); 409 si existe; 422 si `perfil = COORDINACION` |
 | `PUT /coordinacion/usuarios/{id} {nombre, apellidos, dni, telefono, email, notas, activo}` | `Usuario` (no cambia `usuario` ni `perfil`) |
-| `PUT /coordinacion/usuarios/{id}/mesas {mesas: [codigo]}` | `Usuario`; sustituye las mesas. 422 si no es interventor; 404 si una mesa no existe |
+| `PUT /coordinacion/usuarios/{id}/mesa {mesa: codigo \| null}` | `Usuario`; sustituye su mesa (`null` la quita). 422 si no es interventor; 404 si la mesa no existe |
+| `PUT /coordinacion/usuarios/{id}/mesas {mesas: [codigo]}` | Igual, con 0 o 1 códigos; con más, 422 `Un interventor solo puede tener una mesa asignada.` |
 | `PUT /coordinacion/usuarios/{id}/concejos {concejos: [ine]}` | `Usuario`; sustituye los concejos. 422 si no es apoderado; 404 si un concejo no existe |
 | `POST /coordinacion/usuarios/{id}/reenviar-password` | `{passwordTemporal}` |
 | `GET /coordinacion/concejos` | `[{ine, nombre, circunscripcion, mesas}]` |
@@ -70,5 +75,5 @@ coordinación recibe 403 en todo `/coordinacion/**`.
 ## Datos de prueba
 
 `DatosPrueba` crea un apoderado por concejo (`a` + ine, p. ej. `a33044`) con `CLAVE_PRUEBA`, asignado a su concejo y
-sin obligación de cambiar la clave; en despliegues ya poblados crea al arrancar los que falten. `DatosDemo` (perfil
+sin obligación de cambiar la clave (los interventores `i0001`... llevan una mesa cada uno); en despliegues ya poblados crea al arrancar los que falten. `DatosDemo` (perfil
 `dev`) añade `pedro` / `clave-pedro`, apoderado de Oviedo y Gijón.

@@ -404,3 +404,5 @@ a.boton { text-decoration: none; display: inline-block; }
   .lista-seleccion { max-height: 240px; }
   .paginador .boton { padding: 8px 10px; }
 }
+.asignacion .mesa-actual { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.asignacion .subtitulo { margin: 6px 0 0; font-size: 1rem; }

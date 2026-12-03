@@ -270,14 +270,14 @@ describe('Inicio del apoderado', () => {
 });
 
 describe('Mi mesa', () => {
-  it('interventor: igual que antes (todas sus mesas, sin enlace de vuelta a concejos)', () => {
+  it('interventor: solo una mesa (aunque el dato trajera más), sin enlace de vuelta a concejos', () => {
     preparar();
     TestBed.inject(Sesion).iniciar('t', 'Ana', 'INTERVENTOR');
     const f = TestBed.createComponent(MiMesa);
     f.detectChanges();
     const el: HTMLElement = f.nativeElement;
     expect(el.querySelector('h1')!.textContent).toBe('Mi mesa');
-    expect(el.querySelectorAll('section.tarjeta').length).toBe(3);
+    expect(el.querySelectorAll('section.tarjeta').length).toBe(1);
     expect(el.querySelector('a.volver')).toBeNull();
     expect(el.textContent).toContain('Interventor');
   });

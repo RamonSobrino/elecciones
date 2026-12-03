@@ -41,7 +41,7 @@ public final class Dtos {
 
     public record Usuario(Long id, String usuario, Perfil perfil, String nombre, String apellidos, String dni,
                           String telefono, String email, String notas, boolean activo, boolean debeCambiarPassword,
-                          List<MesaRef> mesas, List<ConcejoRef> concejos) {}
+                          List<MesaRef> mesas, MesaRef mesa, List<ConcejoRef> concejos) {}
 
     public record PaginaUsuarios(List<Usuario> contenido, long total) {}
 
@@ -69,6 +69,8 @@ public final class Dtos {
     public record PasswordTemporal(String passwordTemporal) {}
 
     public record MesasEntrada(@NotNull List<@NotBlank String> mesas) {}
+
+    public record MesaEntrada(String mesa) {}
 
     public record ConcejosEntrada(@NotNull List<@NotBlank String> concejos) {}
 

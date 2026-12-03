@@ -25,6 +25,9 @@ export interface Usuario {
   notas: string | null;
   activo: boolean;
   debeCambiarPassword: boolean;
+  /** Mesa del interventor (como mucho una). */
+  mesa?: MesaDeUsuario | null;
+  /** Por compatibilidad: 0 o 1 elementos. */
   mesas: MesaDeUsuario[];
   concejos: ConcejoRef[];
 }
@@ -176,9 +179,8 @@ export function resumenAsignacion(u: Pick<Usuario, 'perfil' | 'mesas' | 'concejo
     if (!n) return 'Sin concejos';
     return n <= 2 ? u.concejos.map((c) => c.nombre).join(', ') : `${u.concejos[0].nombre} y ${n - 1} más`;
   }
-  const n = u.mesas.length;
-  if (!n) return 'Sin mesa';
-  return n === 1 ? `${u.mesas[0].codigo} · ${u.mesas[0].concejo}` : `${n} mesas · ${u.mesas[0].concejo}`;
+  const m = u.mesas[0];
+  return m ? `${m.codigo} · ${m.concejo}` : 'Sin mesa';
 }
 
 /** Páginas (desde 1) y rango mostrado para el paginador. */

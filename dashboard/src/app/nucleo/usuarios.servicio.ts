@@ -106,8 +106,9 @@ export class UsuariosServicio {
     return u;
   }
 
-  async guardarMesas(id: number, mesas: string[]): Promise<Usuario> {
-    const u = await firstValueFrom(this.http.put<Usuario>(`${base()}/usuarios/${id}/mesas`, { mesas }));
+  /** Asigna la mesa del interventor (sustituye la anterior); `null` la quita. */
+  async asignarMesa(id: number, mesa: string | null): Promise<Usuario> {
+    const u = await firstValueFrom(this.http.put<Usuario>(`${base()}/usuarios/${id}/mesa`, { mesa }));
     this.reemplazar(u);
     return u;
   }

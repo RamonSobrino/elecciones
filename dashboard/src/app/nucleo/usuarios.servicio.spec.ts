@@ -136,13 +136,20 @@ describe('UsuariosServicio', () => {
     await d;
     expect(s.resultado().contenido[0].nombre).toBe('Nuevo');
 
-    const m = s.guardarMesas(4, ['M1', 'M2']);
-    const rm = http.expectOne(`${URL}/usuarios/4/mesas`);
+    const m = s.asignarMesa(4, 'M1');
+    const rm = http.expectOne(`${URL}/usuarios/4/mesa`);
     expect(rm.request.method).toBe('PUT');
-    expect(rm.request.body).toEqual({ mesas: ['M1', 'M2'] });
+    expect(rm.request.body).toEqual({ mesa: 'M1' });
     rm.flush(usuario(4, { mesas: [{ codigo: 'M1', concejo: 'Aller', colegio: 'C' }] }));
     await m;
     expect(s.resultado().contenido[0].mesas.length).toBe(1);
+
+    const q = s.asignarMesa(4, null);
+    const rq = http.expectOne(`${URL}/usuarios/4/mesa`);
+    expect(rq.request.body).toEqual({ mesa: null });
+    rq.flush(usuario(4, { mesas: [] }));
+    await q;
+    expect(s.resultado().contenido[0].mesas.length).toBe(0);
 
     const c = s.guardarConcejos(4, ['33001']);
     const rc = http.expectOne(`${URL}/usuarios/4/concejos`);

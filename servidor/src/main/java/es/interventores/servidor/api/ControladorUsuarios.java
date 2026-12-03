@@ -43,6 +43,11 @@ public class ControladorUsuarios {
         return usuarios.modificar(id, entrada);
     }
 
+    @PutMapping("/usuarios/{id}/mesa")
+    public Usuario asignarMesa(@PathVariable Long id, @RequestBody MesaEntrada entrada) {
+        return usuarios.asignarMesa(id, entrada.mesa());
+    }
+
     @PutMapping("/usuarios/{id}/mesas")
     public Usuario asignarMesas(@PathVariable Long id, @Valid @RequestBody MesasEntrada entrada) {
         return usuarios.asignarMesas(id, entrada.mesas());

@@ -106,7 +106,7 @@ const normalizar = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, 
               </label>
               <fieldset class="perfil-radios">
                 <legend>Perfil</legend>
-                <label><input type="radio" name="perfil" value="INTERVENTOR" [checked]="datos().perfil === 'INTERVENTOR'" (change)="cambiarPerfil('INTERVENTOR')" /> Interventor <small class="suave">(mesas concretas)</small></label>
+                <label><input type="radio" name="perfil" value="INTERVENTOR" [checked]="datos().perfil === 'INTERVENTOR'" (change)="cambiarPerfil('INTERVENTOR')" /> Interventor <small class="suave">(una mesa)</small></label>
                 <label><input type="radio" name="perfil" value="APODERADO" [checked]="datos().perfil === 'APODERADO'" (change)="cambiarPerfil('APODERADO')" /> Apoderado <small class="suave">(todas las mesas de sus concejos)</small></label>
               </fieldset>
             }
@@ -172,21 +172,19 @@ const normalizar = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, 
         @if (actual(); as u) {
           @if (u.perfil === 'INTERVENTOR') {
             <section class="asignacion" aria-labelledby="asig-mesas">
-              <h3 id="asig-mesas">Mesas asignadas <span class="insignia">{{ seleccionMesas().size }}</span></h3>
-              @if (seleccionMesas().size) {
-                <ul class="seleccion" aria-label="Mesas seleccionadas">
-                  @for (m of mesasElegidas(); track m.codigo) {
-                    <li>
-                      <span class="codigo">{{ m.codigo }}</span> <span class="suave">{{ m.concejo }}</span>
-                      <button type="button" class="quitar" (click)="alternarMesa(m.codigo)" [attr.aria-label]="'Quitar la mesa ' + m.codigo">✕</button>
-                    </li>
-                  }
-                </ul>
+              <h3 id="asig-mesas">Mesa</h3>
+              @if (mesaActual(); as m) {
+                <p class="mesa-actual">
+                  <span><strong>Mesa asignada:</strong>&nbsp;<span class="codigo">{{ m.codigo }}</span> · {{ m.colegio }} <small class="suave">({{ m.concejo }})</small></span>
+                  <button type="button" class="boton" (click)="quitarMesa()" [disabled]="ocupadoAsig()" [attr.aria-label]="'Quitar la mesa ' + m.codigo">Quitar</button>
+                </p>
               } @else {
-                <p class="suave">Sin mesas asignadas.</p>
+                <p class="suave mesa-actual">Sin mesa asignada</p>
               }
+              <p class="suave">Un interventor solo puede tener una mesa. Al asignar otra se sustituye la actual.</p>
+              <h4 class="subtitulo">Cambiar mesa</h4>
               <label class="campo">
-                <span>Añadir mesas del concejo</span>
+                <span>Concejo</span>
                 <select name="concejo-mesas" [value]="concejoMesas()" (change)="elegirConcejoMesas($any($event.target).value)" [disabled]="ocupadoAsig()">
                   <option value="" [selected]="!concejoMesas()">Elige un concejo…</option>
                   @for (c of usuarios.concejos(); track c.ine) {
@@ -200,11 +198,11 @@ const normalizar = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, 
                   <span class="visualmente-oculto">Filtrar mesas</span>
                   <input type="search" name="filtro-mesas" placeholder="Filtrar por código, local o localidad" autocomplete="off" [value]="filtroMesas()" (input)="filtroMesas.set($any($event.target).value)" />
                 </label>
-                <ul class="lista-seleccion" aria-label="Mesas del concejo">
+                <ul class="lista-seleccion" aria-label="Mesas del concejo" role="radiogroup">
                   @for (m of mesasVisibles(); track m.codigo) {
                     <li>
-                      <label class="opcion" [class.marcada]="seleccionMesas().has(m.codigo)">
-                        <input type="checkbox" [checked]="seleccionMesas().has(m.codigo)" (change)="alternarMesa(m.codigo)" [disabled]="ocupadoAsig()" />
+                      <label class="opcion" [class.marcada]="elegida() === m.codigo">
+                        <input type="radio" name="mesa-elegida" [value]="m.codigo" [checked]="elegida() === m.codigo" (change)="elegirMesa(m.codigo)" [disabled]="ocupadoAsig()" />
                         <span class="opcion-texto">
                           <span><span class="codigo">{{ m.codigo }}</span> · {{ m.colegio }}@if (m.localidad) { <small class="suave">({{ m.localidad }})</small> }</span>
                           @if (otrosAsignados(m); as o) {
@@ -223,8 +221,8 @@ const normalizar = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, 
               @if (errorAsig(); as e) { <p class="error" role="alert">{{ e }}</p> }
               @if (avisoAsig(); as a) { <p class="ok-texto" role="status">{{ a }}</p> }
               <div class="acciones">
-                <button type="button" class="boton primario" (click)="guardarMesas()" [disabled]="ocupadoAsig()">
-                  {{ ocupadoAsig() ? 'Guardando…' : 'Guardar mesas' }}
+                <button type="button" class="boton primario" (click)="asignarMesa()" [disabled]="ocupadoAsig() || !elegida() || elegida() === mesaActual()?.codigo">
+                  {{ ocupadoAsig() ? 'Guardando…' : 'Asignar esta mesa' }}
                 </button>
               </div>
             </section>
@@ -290,9 +288,8 @@ export class UsuarioFicha implements OnInit, OnDestroy {
   protected readonly ocupadoAsig = signal(false);
   protected readonly errorAsig = signal<string | null>(null);
   protected readonly avisoAsig = signal<string | null>(null);
-  protected readonly seleccionMesas = signal<ReadonlySet<string>>(new Set());
-  /** Datos de las mesas vistas o ya asignadas, para mostrar las seleccionadas aunque se cambie de concejo. */
-  private readonly conocidas = signal<Record<string, MesaDeUsuario>>({});
+  /** Mesa marcada en la lista (aún sin asignar). */
+  protected readonly elegida = signal<string | null>(null);
   protected readonly concejoMesas = signal('');
   protected readonly mesasConcejo = signal<MesaAsignable[]>([]);
   protected readonly cargandoMesas = signal(false);
@@ -306,9 +303,10 @@ export class UsuarioFicha implements OnInit, OnDestroy {
   protected readonly estado = computed(() => estadoUsuario({ activo: this.activo(), debeCambiarPassword: this.actual()?.debeCambiarPassword ?? false }));
   protected readonly textoEstado = computed(() => TEXTO_ESTADO[this.estado()]);
 
-  protected readonly mesasElegidas = computed(() =>
-    [...this.seleccionMesas()].sort().map((c) => this.conocidas()[c] ?? { codigo: c, concejo: '', colegio: '' }),
-  );
+  protected readonly mesaActual = computed<MesaDeUsuario | null>(() => {
+    const u = this.actual();
+    return u?.mesa ?? u?.mesas?.[0] ?? null;
+  });
   protected readonly mesasVisibles = computed(() => {
     const q = normalizar(this.filtroMesas().trim());
     const todas = this.mesasConcejo();
@@ -352,8 +350,6 @@ export class UsuarioFicha implements OnInit, OnDestroy {
     if (u) {
       this.datos.set({ ...datosVacios(), ...datosDe(u), usuario: u.usuario, perfil: u.perfil === 'APODERADO' ? 'APODERADO' : 'INTERVENTOR' });
       this.activo.set(u.activo);
-      this.seleccionMesas.set(new Set(u.mesas.map((m) => m.codigo)));
-      this.conocidas.update((c) => ({ ...c, ...Object.fromEntries(u.mesas.map((m) => [m.codigo, m])) }));
       this.seleccionConcejos.set(new Set(u.concejos.map((c) => c.ine)));
     }
   }
@@ -487,10 +483,6 @@ export class UsuarioFicha implements OnInit, OnDestroy {
       const mesas = await this.usuarios.mesasDeConcejo(ine);
       if (this.concejoMesas() !== ine) return;
       this.mesasConcejo.set(mesas);
-      this.conocidas.update((c) => ({
-        ...c,
-        ...Object.fromEntries(mesas.map((m) => [m.codigo, { codigo: m.codigo, concejo: m.concejo, colegio: m.colegio }])),
-      }));
     } catch (e) {
       this.errorAsig.set(mensajeDeError(e));
     } finally {
@@ -498,13 +490,9 @@ export class UsuarioFicha implements OnInit, OnDestroy {
     }
   }
 
-  protected alternarMesa(codigo: string): void {
+  protected elegirMesa(codigo: string): void {
     this.avisoAsig.set(null);
-    this.seleccionMesas.update((s) => {
-      const n = new Set(s);
-      if (!n.delete(codigo)) n.add(codigo);
-      return n;
-    });
+    this.elegida.set(codigo);
   }
 
   /** Nombres de otros usuarios que ya tienen la mesa (no se cuenta al que se edita). */
@@ -516,8 +504,15 @@ export class UsuarioFicha implements OnInit, OnDestroy {
       .join(', ');
   }
 
-  protected async guardarMesas(): Promise<void> {
-    await this.guardarAsignacion((id) => this.usuarios.guardarMesas(id, [...this.seleccionMesas()].sort()), 'Mesas guardadas.');
+  protected async asignarMesa(): Promise<void> {
+    const codigo = this.elegida();
+    if (!codigo) return;
+    await this.guardarAsignacion((id) => this.usuarios.asignarMesa(id, codigo), 'Mesa asignada.');
+    if (!this.errorAsig()) this.elegida.set(null);
+  }
+
+  protected async quitarMesa(): Promise<void> {
+    await this.guardarAsignacion((id) => this.usuarios.asignarMesa(id, null), 'Mesa quitada.');
   }
 
   // --- Concejos (apoderado) ---

@@ -51,7 +51,15 @@ import { Sesion } from '../nucleo/sesion';
           }
         </section>
       } @empty {
-        <p>{{ codigoElegido ? 'Esta mesa no está en tus datos. Actualiza.' : 'No tienes ninguna mesa asignada.' }}</p>
+        @if (codigoElegido) {
+          <p>Esta mesa no está en tus datos. Actualiza.</p>
+        } @else {
+          <section class="tarjeta sin-mesa" role="status">
+            <h2>Aún no tienes mesa asignada</h2>
+            <p>Aún no tienes mesa asignada. Contacta con coordinación.</p>
+            <p class="suave">Cuando te la asignen, pulsa «Actualizar».</p>
+          </section>
+        }
       }
     } @else if (!cargando()) {
       <p class="error">No hay datos de tu mesa guardados. Conéctate a internet para cargarlos.</p>
@@ -78,7 +86,8 @@ export class MiMesa {
   protected readonly codigoElegido = this.activada.snapshot.paramMap.get('codigo') ?? '';
   protected readonly mesas = computed<Mesa[]>(() => {
     const todas = this.datos()?.mesas ?? [];
-    return this.codigoElegido ? todas.filter((m) => m.codigo === this.codigoElegido) : todas;
+    // Un interventor tiene como mucho una mesa.
+    return this.codigoElegido ? todas.filter((m) => m.codigo === this.codigoElegido) : todas.slice(0, 1);
   });
   protected readonly perfilEtiqueta = computed(() => ETIQUETA_PERFIL[this.sesion.perfil()]);
   protected readonly cargando = signal(false);

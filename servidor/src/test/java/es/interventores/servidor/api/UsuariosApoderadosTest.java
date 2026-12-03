@@ -176,9 +176,9 @@ class UsuariosApoderadosTest extends BaseApiTest {
                 "nombre", "\"X\"")).andExpect(status().isUnprocessableContent());
 
         // Mesas: solo interventores; 404 si no existe
-        put("/coordinacion/usuarios/" + id + "/mesas", coord, json("mesas", "[\"" + GIJON + "\",\"" + VALDES + "\"]"))
+        put("/coordinacion/usuarios/" + id + "/mesas", coord, json("mesas", "[\"" + GIJON + "\"]"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.mesas.length()").value(2))
+                .andExpect(jsonPath("$.mesas.length()").value(1))
                 .andExpect(jsonPath("$.mesas[0].codigo").value(GIJON))
                 .andExpect(jsonPath("$.mesas[0].concejo").value("Gijón"));
         put("/coordinacion/usuarios/" + id + "/mesas", coord, json("mesas", "[\"99-999-99-999-Z\"]"))
@@ -230,6 +230,57 @@ class UsuariosApoderadosTest extends BaseApiTest {
         servicio.comprobar(participacion(VALDES, 10), u);
         servicio.comprobar(participacion(OVIEDO, 10), u);
         assertThrows(ErrorDeDatos.class, () -> servicio.comprobar(participacion(GIJON, 10), u));
+    }
+
+    @Test
+    void interventorSoloUnaMesa() throws Exception {
+        String coord = login("coordinacion", "cambiar-esto");
+        String creado = crear(coord, "una.mesa", "INTERVENTOR");
+        long id = JsonPath.<Number>read(creado, "$.usuario.id").longValue();
+        // Recién creado: sin mesa
+        mvc.perform(get("/coordinacion/usuarios/" + id).header("Authorization", coord))
+                .andExpect(jsonPath("$.mesas.length()").value(0)).andExpect(jsonPath("$.mesa").isEmpty());
+        put("/coordinacion/usuarios/" + id + "/mesa", coord, json("mesa", "\"" + OVIEDO + "\""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mesa.codigo").value(OVIEDO))
+                .andExpect(jsonPath("$.mesa.concejo").value("Oviedo"))
+                .andExpect(jsonPath("$.mesas.length()").value(1));
+        // Una segunda mesa sustituye a la primera
+        put("/coordinacion/usuarios/" + id + "/mesa", coord, json("mesa", "\"" + GIJON + "\""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mesa.codigo").value(GIJON))
+                .andExpect(jsonPath("$.mesas.length()").value(1))
+                .andExpect(jsonPath("$.mesas[0].codigo").value(GIJON));
+        put("/coordinacion/usuarios/" + id + "/mesas", coord, json("mesas", "[\"" + VALDES + "\"]"))
+                .andExpect(jsonPath("$.mesa.codigo").value(VALDES));
+        // Dos códigos: 422 y no cambia nada
+        put("/coordinacion/usuarios/" + id + "/mesas", coord, json("mesas", "[\"" + OVIEDO + "\",\"" + GIJON + "\"]"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errores[0]").value("Un interventor solo puede tener una mesa asignada."));
+        mvc.perform(get("/coordinacion/usuarios/" + id).header("Authorization", coord))
+                .andExpect(jsonPath("$.mesa.codigo").value(VALDES));
+        // Mesa inexistente: 404
+        put("/coordinacion/usuarios/" + id + "/mesa", coord, json("mesa", "\"99-999-99-999-Z\""))
+                .andExpect(status().isNotFound());
+        // null la quita
+        put("/coordinacion/usuarios/" + id + "/mesa", coord, json("mesa", "null"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mesas.length()").value(0)).andExpect(jsonPath("$.mesa").isEmpty());
+        // Varios interventores pueden compartir mesa
+        String otro = crear(coord, "una.mesa2", "INTERVENTOR");
+        long id2 = JsonPath.<Number>read(otro, "$.usuario.id").longValue();
+        put("/coordinacion/usuarios/" + id + "/mesa", coord, json("mesa", "\"" + OVIEDO + "\"")).andExpect(status().isOk());
+        put("/coordinacion/usuarios/" + id2 + "/mesa", coord, json("mesa", "\"" + OVIEDO + "\"")).andExpect(status().isOk());
+    }
+
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Test
+    void restriccionUnicaEnBaseDeDatos() {
+        Long interventor = jdbc.queryForObject("select id from interventor where usuario = 'ana'", Long.class);
+        Long otraMesa = jdbc.queryForObject("select id from mesa where codigo = ?", Long.class, GIJON);
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> jdbc.update("insert into asignacion(interventor_id, mesa_id) values (?, ?)", interventor, otraMesa));
     }
 
     @Test

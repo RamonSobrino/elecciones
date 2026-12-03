@@ -117,8 +117,20 @@ public class ServicioUsuarios {
         return aSalida(usuarios.save(u));
     }
 
+    /** Un interventor tiene como mucho una mesa: la lista admite 0 o 1 códigos. */
     @Transactional
     public Usuario asignarMesas(Long id, List<String> codigos) {
+        Set<String> distintos = new LinkedHashSet<>(codigos);
+        if (distintos.size() > 1) {
+            throw new ErrorDeDatos(HttpStatus.UNPROCESSABLE_CONTENT, "Un interventor solo puede tener una mesa asignada.");
+        }
+        return asignarMesa(id, distintos.isEmpty() ? null : distintos.iterator().next());
+    }
+
+    /** Sustituye la mesa del interventor por otra; {@code null} la quita. */
+    @Transactional
+    public Usuario asignarMesa(Long id, String codigo) {
+        List<String> codigos = codigo == null || codigo.isBlank() ? List.of() : List.of(codigo.trim());
         Interventor u = modificable(id);
         if (u.getPerfil() != Perfil.INTERVENTOR) {
             throw new ErrorDeDatos(HttpStatus.UNPROCESSABLE_CONTENT, "Solo se asignan mesas a interventores.");
@@ -221,6 +233,8 @@ public class ServicioUsuarios {
                 u.getTelefono(), u.getEmail(), u.getNotas(), u.isActivo(), u.isDebeCambiarPassword(),
                 u.getMesas().stream().sorted(Comparator.comparing(Mesa::getCodigo))
                         .map(m -> new MesaRef(m.getCodigo(), m.getConcejo(), m.getColegio())).toList(),
+                u.getMesas().stream().sorted(Comparator.comparing(Mesa::getCodigo)).findFirst()
+                        .map(m -> new MesaRef(m.getCodigo(), m.getConcejo(), m.getColegio())).orElse(null),
                 u.getConcejos().stream().sorted(Comparator.comparing(Concejo::getNombre))
                         .map(c -> new ConcejoRef(c.getIne(), c.getNombre())).toList());
     }
