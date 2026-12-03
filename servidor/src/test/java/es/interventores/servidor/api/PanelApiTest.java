@@ -120,4 +120,40 @@ class PanelApiTest extends BaseApiTest {
         assertTrue(cuerpo.contains("event:version"), cuerpo);
         assertTrue(cuerpo.matches("(?s).*data:\\{\"version\":\\d+}.*"), cuerpo);
     }
+
+    @Test
+    void participacionDe12Y16SeGuardaYSeVeEnElPanel() throws Exception {
+        String coord = login("coordinacion", "cambiar-esto");
+        for (var par : List.of(java.util.Map.entry("PARTICIPACION_12", 40), java.util.Map.entry("PARTICIPACION_16", 120))) {
+            UUID uuid = UUID.randomUUID();
+            mvc.perform(post("/envios").header("Authorization", coord).contentType(MediaType.APPLICATION_JSON)
+                            .content(ApiIntegracionTest.participacion(uuid, MESA, par.getKey(), par.getValue())))
+                    .andExpect(status().isAccepted());
+            esperarEstado(coord, uuid, "GUARDADO");
+        }
+        String d = panel(coord);
+        String mesa = "$.circunscripciones[1].concejos[0].mesas[0]";
+        assertEquals(40, JsonPath.<Integer>read(d, mesa + ".p12"));
+        assertEquals(120, JsonPath.<Integer>read(d, mesa + ".p16"));
+        assertTrue(d.contains("\"localidad\":") && d.contains("\"direccion\":"));
+        for (String ambito : List.of(mesa.replace(".mesas[0]", ""), "$.circunscripciones[1]", "$.asturias")) {
+            assertTrue(JsonPath.<Number>read(d, ambito + ".mesas12").intValue() >= 1, ambito);
+            assertTrue(JsonPath.<Number>read(d, ambito + ".votantes12").intValue() >= 40, ambito);
+            assertTrue(JsonPath.<Number>read(d, ambito + ".censo12").intValue() >= 300, ambito);
+            assertTrue(JsonPath.<Number>read(d, ambito + ".mesas16").intValue() >= 1, ambito);
+            assertTrue(JsonPath.<Number>read(d, ambito + ".votantes16").intValue() >= 120, ambito);
+            assertTrue(JsonPath.<Number>read(d, ambito + ".censo16").intValue() >= 300, ambito);
+        }
+        // /resultados y mesas-pendientes aceptan los nuevos tipos
+        String res = mvc.perform(get("/resultados").header("Authorization", coord)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertEquals(List.of(40), JsonPath.<List<Integer>>read(res, "$.mesas[?(@.mesa=='" + MESA + "')].participacion12"));
+        assertEquals(List.of(120), JsonPath.<List<Integer>>read(res, "$.mesas[?(@.mesa=='" + MESA + "')].participacion16"));
+        String pend = mvc.perform(get("/coordinacion/mesas-pendientes").param("tipo", "PARTICIPACION_12")
+                        .header("Authorization", coord)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertTrue(JsonPath.<List<String>>read(pend, "$[*].codigo").stream().noneMatch(MESA::equals));
+        mvc.perform(get("/coordinacion/mesas-pendientes").param("tipo", "PARTICIPACION_16").header("Authorization", coord))
+                .andExpect(status().isOk());
+    }
 }

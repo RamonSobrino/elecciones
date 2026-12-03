@@ -15,6 +15,24 @@ describe('ValidadorEnvio', () => {
     expect(v.validar({ tipo: 'PARTICIPACION_14', votantes: 120 }, 500, [])).toEqual([]);
   });
 
+  it('acepta participación a las 12 y a las 16', () => {
+    expect(v.validar({ tipo: 'PARTICIPACION_12', votantes: 50 }, 500, [])).toEqual([]);
+    expect(v.validar({ tipo: 'PARTICIPACION_16', votantes: 501 }, 500, [])).toHaveLength(1);
+    expect(v.validar({ tipo: 'PARTICIPACION_16', votantes: 5, votosNulos: 1 }, 500, [])).toHaveLength(1);
+  });
+
+  it('avisa si los votantes son menores que los de una hora anterior', () => {
+    const previas = [
+      { tipo: 'PARTICIPACION_12' as const, votantes: 80 },
+      { tipo: 'PARTICIPACION_18' as const, votantes: 300 },
+    ];
+    expect(v.avisos('PARTICIPACION_14', 100, previas)).toEqual([]);
+    expect(v.avisos('PARTICIPACION_14', 70, previas)).toHaveLength(1);
+    expect(v.avisos('PARTICIPACION_16', 350, previas)).toHaveLength(1);
+    expect(v.avisos('PARTICIPACION_14', null, previas)).toEqual([]);
+    expect(v.avisos('ESCRUTINIO', 10, previas)).toEqual([]);
+  });
+
   it('rechaza votantes por encima del censo', () => {
     expect(v.validar({ tipo: 'PARTICIPACION_18', votantes: 501 }, 500, [])).toEqual([
       'Los votantes (501) superan el censo de la mesa (500).',

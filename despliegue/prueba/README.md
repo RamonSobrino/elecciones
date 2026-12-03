@@ -3,8 +3,9 @@
 Despliegue con Docker Compose en un servidor Debian (Docker y compose v2) para probar la app completa con
 datos **ficticios** a escala de Asturias.
 
-**Todos los datos son de prueba:** los 78 concejos y su censo son reales, pero las 832 secciones censales son las reales de 2023 (con su censo), pero las mesas (una por cada 800 electores,
-1.456), los colegios, los interventores y las candidaturas (PSOE, PP, Vox, IU-CXA, Foro Asturias, Podemos Asturies)
+**Todos los datos son de prueba:** los 78 concejos, las 1.443 mesas y los locales electorales (nombre, dirección y localidad) son los oficiales de la
+relación del BOPA de 12-10-2026 (generales del 29-N-2026), pero el censo por mesa es una estimación (censo de la sección
+en 2023 repartido entre sus mesas), y los interventores y las candidaturas (PSOE, PP, Vox, IU-CXA, Foro Asturias, Podemos Asturies)
 se generan solo para la prueba. No son datos reales de ninguna elección.
 
 ## Qué levanta
@@ -39,7 +40,7 @@ Con una URL `http://`, el APK se compila con `CAP_DEV=1` (el WebView admite llam
 debug ya permite tráfico en claro. En http por IP el navegador no ofrece `crypto.randomUUID`; la app usa un generador
 propio de UUID v4 (`nuevoUuid`).
 
-El servidor tarda unos 40-60 s en estar listo (crea ~1.456 interventores; el `healthcheck` lo espera).
+El servidor tarda unos 40-60 s en estar listo (crea 1.443 interventores; el `healthcheck` lo espera).
 
 ## URLs
 
@@ -54,13 +55,15 @@ iOS requiere macOS y Xcode, así que no se genera aquí.
 
 | Usuario | Clave | Rol |
 |---|---|---|
-| `i0001` ... `i1456` (uno por mesa, en el orden del CSV) | `CLAVE_PRUEBA` de `.env` | interventor de una mesa |
+| `i0001` ... `i1443` (uno por mesa, en el orden del CSV) | `CLAVE_PRUEBA` de `.env` | interventor de una mesa |
 | `coordinacion` | `CLAVE_COORDINACION` de `.env` | coordinación |
 
-Las mesas salen de las 832 secciones reales de 2023: una mesa por cada 800 electores (1.456 mesas), con código
-`33-<ine>-<distrito>-<seccion>-<letra>` (p. ej. `33-044-01-001-U`, Oviedo; `U` si la sección tiene una sola mesa, `A`, `B`...
-si tiene varias). `i0001`... sigue el orden del CSV de secciones. Los datos solo se crean si la base está vacía. Si en el servidor
-estuvieran activos a la vez `DATOS_DEMO` y `DATOS_PRUEBA`, gana la demo y no se crean los de prueba.
+Las 1.443 mesas salen de `servidor/src/main/resources/prueba/mesas-asturias.csv` (BOPA núm. 197 de 12-10-2026), con
+código `33-<ine>-<distrito>-<seccion>-<letra>` (p. ej. `33-001-01-001-B`, Allande, en el "EDIFICIO ESCOLAR DE BERDUCEDO",
+localidad BERDUCEDO; `U` si la sección tiene una sola mesa, `A`, `B`... si tiene varias). El nombre del colegio es el del
+local real; la dirección y la localidad también salen del CSV. `i0001`... sigue el orden del CSV. Los datos solo se
+crean si la base está vacía. Si en el servidor estuvieran activos a la vez `DATOS_DEMO` y `DATOS_PRUEBA`, gana la demo
+y no se crean los de prueba. Sin ese CSV, el servidor estima las mesas desde las secciones de 2023 (1.456 mesas).
 
 ## Simular carga
 
@@ -71,7 +74,9 @@ python3 simular.py --url http://localhost:8099/api --clave '<CLAVE_PRUEBA>' \
     --interventores 200 --hilos 20 --fase todo --coordinacion-clave '<CLAVE_COORDINACION>'
 ```
 
-Fases: `participacion14`, `participacion18`, `escrutinio` o `todo`. Imprime los códigos HTTP y los tiempos, y con
+Fases: `participacion12`, `participacion14`, `participacion16`, `participacion18`, `escrutinio` o `todo` (todas, en ese
+orden). Los votantes crecen con la hora: ~12 % del censo a las 12 h, ~22 % a las 14 h, ~33 % a las 16 h, ~45 % a las
+18 h y ~58 % en el escrutinio. Imprime los códigos HTTP y los tiempos, y con
 `--coordinacion-clave` un resumen de `GET /resultados`. Los 503 se reintentan con el mismo uuid. Repetir una fase
 envía correcciones (nuevas versiones), no duplicados.
 

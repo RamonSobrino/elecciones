@@ -67,4 +67,18 @@ class ValidadorEnvioTest {
                 OffsetDateTime.now());
         assertTrue(validador.validar(e, 500, siglas).isEmpty());
     }
+
+    @Test
+    void lasCuatroHorasDeParticipacionTienenLasMismasReglas() {
+        for (TipoEnvio t : TipoEnvio.PARTICIPACIONES) {
+            var ok = new EnvioEntrada(UUID.randomUUID(), "m", t, 50, null, null, null, "", OffsetDateTime.now());
+            assertTrue(validador.validar(ok, 500, siglas).isEmpty(), t.name());
+            var conVotos = new EnvioEntrada(UUID.randomUUID(), "m", t, 50, 1, null, null, "", OffsetDateTime.now());
+            assertTrue(validador.validar(conVotos, 500, siglas).stream()
+                    .anyMatch(m -> m.contains("solo lleva el número de votantes")), t.name());
+            var excede = new EnvioEntrada(UUID.randomUUID(), "m", t, 501, null, null, null, "", OffsetDateTime.now());
+            assertTrue(validador.validar(excede, 500, siglas).stream()
+                    .anyMatch(m -> m.contains("superan el censo")), t.name());
+        }
+    }
 }

@@ -2,15 +2,11 @@ package es.interventores.servidor.api;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.core.io.ClassPathResource;
 import es.interventores.servidor.dominio.*;
 
 /** Comprueba los datos de la prueba general de Asturias (con DatosDemo desactivado). */
@@ -33,44 +29,37 @@ class DatosPruebaTest extends BaseApiTest {
 
     @Test
     void creaMesasInterventoresYCircunscripciones() throws Exception {
-        long esperadas = 0;
-        long censoTotal = 0;
-        try (var r = new BufferedReader(new InputStreamReader(
-                new ClassPathResource("prueba/secciones-asturias-2023.csv").getInputStream(), StandardCharsets.UTF_8))) {
-            r.readLine();
-            String l;
-            while ((l = r.readLine()) != null) {
-                if (l.isBlank()) continue;
-                int censo = Integer.parseInt(l.split(";")[3]);
-                esperadas += (censo + 799) / 800;
-                censoTotal += censo;
-            }
-        }
         var todas = mesas.findAll();
-        assertEquals(1456, esperadas);
-        assertEquals(esperadas, todas.size());
+        assertEquals(1443, todas.size());
         assertEquals(todas.size(), new HashSet<>(todas.stream().map(Mesa::getCodigo).toList()).size(), "códigos únicos");
-        assertEquals(censoTotal, todas.stream().mapToLong(Mesa::getCenso).sum(), "el censo se reparte completo");
         assertEquals(3, circunscripciones.count());
         assertEquals(6, candidaturas.count());
         assertEquals(todas.size() + 1, interventores.count());
         assertTrue(interventores.findByUsuario("coordinacion").orElseThrow().isCoordinacion());
-        var codigos = todas.stream().map(Mesa::getCodigo).collect(Collectors.toSet());
-        // Oviedo, distrito 01 sección 001: censo 929 -> dos mesas (A y B) de 465 y 464 electores.
-        var a = mesas.findByCodigo("33-044-01-001-A").orElseThrow();
-        var b = mesas.findByCodigo("33-044-01-001-B").orElseThrow();
-        assertEquals(465, a.getCenso());
-        assertEquals(464, b.getCenso());
-        assertEquals("Oviedo", a.getConcejo());
-        assertEquals("Central", mesas.todasConCircunscripcion().stream()
-                .filter(m -> m.getCodigo().equals(a.getCodigo())).findFirst().orElseThrow()
-                .getCircunscripcion().getNombre());
-        assertEquals("Local de la sección 01-001 (Oviedo)", a.getColegio());
-        // Sección con una sola mesa: letra U (Amieva 01-001, 553 electores); con dos: A y B (Aller 01-003, 809).
-        assertTrue(codigos.contains("33-003-01-001-U"));
-        assertTrue(codigos.contains("33-002-01-003-A") && codigos.contains("33-002-01-003-B"));
-        assertFalse(codigos.contains("33-002-01-003-U"));
+        assertTrue(interventores.findByUsuario("i1443").isPresent());
+        assertTrue(interventores.findByUsuario("i1444").isEmpty());
 
+        // Allande: mesa B de la sección 01-001, en el colegio de Berducedo.
+        var allande = mesas.findByCodigo("33-001-01-001-B").orElseThrow();
+        assertEquals("Allande", allande.getConcejo());
+        assertEquals("EDIFICIO ESCOLAR DE BERDUCEDO", allande.getColegio());
+        assertEquals("BERDUCEDO", allande.getLocalidad());
+        assertEquals("BERDUCEDO S/N, 33887 ALLANDE", allande.getDireccion());
+        assertEquals(352, allande.getCenso());
+        assertEquals("Occidental", mesas.todasConCircunscripcion().stream()
+                .filter(m -> m.getCodigo().equals(allande.getCodigo())).findFirst().orElseThrow()
+                .getCircunscripcion().getNombre());
+
+        // Oviedo: facultad de Psicología, sección 01-001.
+        var oviedo = mesas.findByCodigo("33-044-01-001-A").orElseThrow();
+        assertEquals("Oviedo", oviedo.getConcejo());
+        assertEquals("FACULTAD DE PSICOLOGIA", oviedo.getColegio());
+        assertEquals("OVIEDO/UVIÉU", oviedo.getLocalidad());
+        assertTrue(oviedo.getDireccion().contains("PLAZA FEIJOO"));
+        assertEquals(464, oviedo.getCenso());
+        assertTrue(todas.stream().allMatch(m -> m.getColegio() != null && !m.getColegio().isBlank()));
+        // Algunas mesas oficiales no traen localidad: queda nula
+        assertEquals(6, todas.stream().filter(m -> m.getLocalidad() == null).count());
     }
 
     @Test

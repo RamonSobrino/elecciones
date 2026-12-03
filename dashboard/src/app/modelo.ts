@@ -9,9 +9,15 @@ export interface Candidatura {
 /** Totales comunes a todos los ámbitos (Asturias, circunscripción y concejo). */
 export interface BloqueBase {
   censo: number;
+  mesas12?: number;
+  censo12?: number;
+  votantes12?: number;
   mesas14: number;
   censo14: number;
   votantes14: number;
+  mesas16?: number;
+  censo16?: number;
+  votantes16?: number;
   mesas18: number;
   censo18: number;
   votantes18: number;
@@ -39,9 +45,15 @@ export interface Escrutinio {
 
 export interface Mesa {
   codigo: string;
+  /** Nombre del local electoral. */
   colegio: string;
+  /** Pueblo o barrio del local. */
+  localidad?: string | null;
+  direccion?: string | null;
   censo: number;
+  p12?: number | null;
   p14: number | null;
+  p16?: number | null;
   p18: number | null;
   escrutinio: Escrutinio | null;
 }
@@ -95,7 +107,10 @@ export interface Panel {
   circunscripciones: Circunscripcion[];
 }
 
-export type TipoPendiente = 'PARTICIPACION_14' | 'PARTICIPACION_18' | 'ESCRUTINIO';
+export type TipoPendiente = 'PARTICIPACION_12' | 'PARTICIPACION_14' | 'PARTICIPACION_16' | 'PARTICIPACION_18' | 'ESCRUTINIO';
+
+export type HoraParticipacion = 12 | 14 | 16 | 18;
+export const HORAS: HoraParticipacion[] = [12, 14, 16, 18];
 
 export interface InterventorPendiente {
   nombre: string;
@@ -106,6 +121,7 @@ export interface MesaPendiente {
   codigo: string;
   concejo: string;
   colegio: string;
+  localidad?: string | null;
   interventores: InterventorPendiente[];
 }
 

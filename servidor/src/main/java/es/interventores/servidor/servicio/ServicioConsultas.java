@@ -25,7 +25,8 @@ public class ServicioConsultas {
 
     public record InterventorMesa(String nombre, String telefono) {}
 
-    public record MesaPendiente(String codigo, String concejo, String colegio, List<InterventorMesa> interventores) {}
+    public record MesaPendiente(String codigo, String concejo, String colegio, String localidad,
+                                List<InterventorMesa> interventores) {}
 
     @Transactional(readOnly = true)
     public MisMesasSalida misMesas(Long interventorId) {
@@ -33,7 +34,7 @@ public class ServicioConsultas {
         List<MesaSalida> lista = yo.getMesas().stream()
                 .sorted(Comparator.comparing(Mesa::getCodigo))
                 .map(m -> new MesaSalida(m.getCodigo(), m.getConcejo(), m.getCircunscripcion().getNombre(),
-                        m.getColegio(), m.getCenso()))
+                        m.getColegio(), m.getCenso(), m.getLocalidad(), m.getDireccion()))
                 .toList();
         List<CandidaturaSalida> cands = candidaturas.findAllByOrderByOrdenAscSiglasAsc().stream()
                 .map(c -> new CandidaturaSalida(c.getSiglas(), c.getNombre(), c.getOrden()))
@@ -47,7 +48,7 @@ public class ServicioConsultas {
         return mesas.findAll().stream()
                 .filter(m -> envios.ultimaVersion(m, tipo) == 0)
                 .sorted(Comparator.comparing(Mesa::getCodigo))
-                .map(m -> new MesaPendiente(m.getCodigo(), m.getConcejo(), m.getColegio(),
+                .map(m -> new MesaPendiente(m.getCodigo(), m.getConcejo(), m.getColegio(), m.getLocalidad(),
                         todos.stream()
                                 .filter(i -> i.isActivo() && i.getMesas().stream().anyMatch(x -> x.getId().equals(m.getId())))
                                 .sorted(Comparator.comparing(Interventor::getNombre))

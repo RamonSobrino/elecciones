@@ -257,3 +257,18 @@ input, select {
   .circ-mini { display: inline; margin-left: 4px; }
   .lider-c { white-space: normal; }
 }
+
+/* Participación por horas y local de las mesas */
+.participaciones { display: contents; }
+.local { min-width: 12rem; }
+.local small { display: block; font-size: 0.75rem; }
+td.local { text-transform: none; }
+@media (max-width: 700px) {
+  .indicadores { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+  .indicadores > .indicador:first-child { grid-column: 1 / -1; }
+  .participaciones { display: contents; }
+  .indicador { min-width: 0; }
+  .indicador-valor { font-size: 1.5rem; }
+}
+td.codigo { white-space: nowrap; }
+.mesa-id .local small { display: block; font-size: 0.75rem; }

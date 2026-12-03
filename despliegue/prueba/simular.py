@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Simulador de carga del entorno de prueba (solo librería estándar de Python 3).
 
-Entra con i0001..iN, consulta /mis-mesas y envía participación (14:00 y 18:00) y/o escrutinio
+Entra con i0001..iN, consulta /mis-mesas y envía participación (12:00, 14:00, 16:00 y 18:00) y/o escrutinio
 con datos coherentes (votantes <= censo, escrutinio cuadrado con todas las candidaturas).
 
 Ejemplo:
@@ -64,6 +64,16 @@ def repartir(total, pesos):
     return partes
 
 
+# Porcentaje del censo que ha votado a cada hora (rangos que crecen con la hora); el escrutinio ronda el 58 %.
+PARTICIPACION = {
+    "participacion12": (12, (0.09, 0.15)),
+    "participacion14": (14, (0.18, 0.26)),
+    "participacion16": (16, (0.28, 0.38)),
+    "participacion18": (18, (0.40, 0.50)),
+}
+FASES = ["participacion12", "participacion14", "participacion16", "participacion18", "escrutinio"]
+
+
 def simular_interventor(n, args, base):
     usuario = "i%04d" % n
     rnd = random.Random(n)
@@ -76,17 +86,16 @@ def simular_interventor(n, args, base):
         return
     siglas = [c["siglas"] for c in mm["candidaturas"]]
     ahora = datetime.now(timezone(timedelta(hours=2))).isoformat(timespec="seconds")
-    fases = ["participacion14", "participacion18", "escrutinio"] if args.fase == "todo" else [args.fase]
+    fases = FASES if args.fase == "todo" else [args.fase]
     for mesa in mm["mesas"]:
         censo = mesa["censo"]
         for fase in fases:
             envio = {"uuidCliente": str(uuid.uuid4()), "mesa": mesa["codigo"], "creadoEnMovil": ahora}
-            if fase == "participacion14":
-                envio.update(tipo="PARTICIPACION_14", votantes=int(censo * rnd.uniform(0.20, 0.35)))
-            elif fase == "participacion18":
-                envio.update(tipo="PARTICIPACION_18", votantes=int(censo * rnd.uniform(0.45, 0.60)))
+            if fase in PARTICIPACION:
+                hora, (minimo, maximo) = PARTICIPACION[fase]
+                envio.update(tipo="PARTICIPACION_%d" % hora, votantes=int(censo * rnd.uniform(minimo, maximo)))
             else:
-                votantes = int(censo * rnd.uniform(0.60, 0.80))
+                votantes = int(censo * rnd.uniform(0.50, 0.66))
                 blancos = min(votantes, rnd.randint(0, max(1, votantes // 50)))
                 nulos = min(votantes - blancos, rnd.randint(0, max(1, votantes // 80)))
                 votos = repartir(votantes - blancos - nulos, [rnd.random() + 0.05 for _ in siglas])
@@ -101,7 +110,7 @@ def main():
     ap.add_argument("--clave", required=True, help="Clave común de los interventores de prueba")
     ap.add_argument("--interventores", type=int, default=100)
     ap.add_argument("--hilos", type=int, default=10)
-    ap.add_argument("--fase", choices=["participacion14", "participacion18", "escrutinio", "todo"], default="todo")
+    ap.add_argument("--fase", choices=FASES + ["todo"], default="todo")
     ap.add_argument("--coordinacion-clave", help="Si se indica, al final muestra un resumen de GET /resultados")
     args = ap.parse_args()
     base = args.url.rstrip("/")

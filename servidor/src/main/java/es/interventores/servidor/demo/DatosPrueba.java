@@ -27,11 +27,12 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Datos de PRUEBA GENERAL de Asturias: 78 concejos reales (fichero {@code prueba/concejos-asturias.csv}),
  * las mesas, un interventor por mesa ({@code i0001}, {@code i0002}...) y el usuario {@code coordinacion}.
  *
- * <p>Las mesas salen de las 832 secciones censales reales de {@code prueba/secciones-asturias-2023.csv}
- * ({@code ine;distrito;seccion;censo}): una mesa por cada 800 electores de la sección, redondeando hacia arriba
- * (1.456 mesas), con letra {@code U} si la sección tiene una sola mesa y {@code A}, {@code B}... si tiene varias.
- * Si existe en el classpath {@code prueba/mesas-asturias.csv} ({@code ine;distrito;seccion;mesa;censo}, las mesas
- * oficiales; ver {@code herramientas/mesas_infoelectoral.py}) se usa ese fichero en su lugar.
+ * <p>Las mesas salen de {@code prueba/mesas-asturias.csv}
+ * ({@code ine;distrito;seccion;mesa;censo;local;direccion;localidad}): las 1.443 mesas oficiales de la relación de
+ * secciones, mesas y locales del BOPA (el censo por mesa es una estimación). Si ese fichero no existe, se estiman
+ * desde las 832 secciones censales de {@code prueba/secciones-asturias-2023.csv}
+ * ({@code ine;distrito;seccion;censo}): una mesa por cada 800 electores, redondeando hacia arriba (1.456 mesas), con
+ * letra {@code U} si la sección tiene una sola mesa y {@code A}, {@code B}... si tiene varias.
  * El código de mesa es {@code 33-<ine3>-<distrito>-<seccion>-<letra>}.
  *
  * <p>Solo actúa con {@code interventores.datos-prueba=true} (variable DATOS_PRUEBA) y con la base vacía
@@ -80,7 +81,8 @@ public class DatosPrueba implements ApplicationRunner {
     record FilaConcejo(String ine, String nombre, String circunscripcion, int censo, int concejales) {}
 
     /** Una mesa lista para crear: sección censal, letra y censo. */
-    record MesaCsv(String ine, String distrito, String seccion, String mesa, int censo) {}
+    record MesaCsv(String ine, String distrito, String seccion, String mesa, int censo,
+                   String local, String direccion, String localidad) {}
 
     @Override
     public void run(ApplicationArguments args) {
@@ -123,8 +125,9 @@ public class DatosPrueba implements ApplicationRunner {
                 if (cir == null) throw new IllegalStateException("Circunscripción desconocida en el CSV: " + c.circunscripcion());
                 String ine3 = f.ine().substring(f.ine().length() - 3);
                 String codigo = "33-%s-%s-%s-%s".formatted(ine3, f.distrito(), f.seccion(), f.mesa());
-                String colegio = "Local de la sección %s-%s (%s)".formatted(f.distrito(), f.seccion(), c.nombre());
-                todas.add(new Mesa(codigo, c.nombre(), cir, colegio, f.censo()));
+                String colegio = f.local() != null ? f.local()
+                        : "Local de la sección %s-%s (%s)".formatted(f.distrito(), f.seccion(), c.nombre());
+                todas.add(new Mesa(codigo, c.nombre(), cir, colegio, f.censo(), f.direccion(), f.localidad()));
             }
             List<Mesa> guardadas = mesas.saveAll(todas);
 
@@ -158,25 +161,34 @@ public class DatosPrueba implements ApplicationRunner {
 
     /** Mesas oficiales si existe prueba/mesas-asturias.csv; si no, estimadas desde las secciones. */
     private static List<MesaCsv> leerMesas() {
-        ClassPathResource oficiales = new ClassPathResource("prueba/mesas-asturias.csv");
+        return leerMesas(new ClassPathResource("prueba/mesas-asturias.csv"),
+                new ClassPathResource("prueba/secciones-asturias-2023.csv"));
+    }
+
+    static List<MesaCsv> leerMesas(ClassPathResource oficiales, ClassPathResource secciones) {
         List<MesaCsv> res = new ArrayList<>();
         if (oficiales.exists()) {
             for (String[] p : leerCsv(oficiales)) {
-                res.add(new MesaCsv(p[0], p[1], p[2], p[3], Integer.parseInt(p[4])));
+                res.add(new MesaCsv(p[0], p[1], p[2], p[3], Integer.parseInt(p[4]), p[5], vacioANulo(p[6]), vacioANulo(p[7])));
             }
             return res;
         }
-        for (String[] p : leerCsv(new ClassPathResource("prueba/secciones-asturias-2023.csv"))) {
+        for (String[] p : leerCsv(secciones)) {
             int censo = Integer.parseInt(p[3]);
             int n = mesasDe(censo);
             int base = censo / n;
             int resto = censo % n;
             for (int i = 0; i < n; i++) {
                 String letra = n == 1 ? "U" : String.valueOf((char) ('A' + i));
-                res.add(new MesaCsv(p[0], p[1], p[2], letra, base + (i < resto ? 1 : 0)));
+                res.add(new MesaCsv(p[0], p[1], p[2], letra, base + (i < resto ? 1 : 0), null, null, null));
             }
         }
         return res;
+    }
+
+    /** En el CSV oficial algunas mesas no traen dirección o localidad: se guardan como nulas. */
+    private static String vacioANulo(String s) {
+        return s == null || s.isBlank() ? null : s;
     }
 
     private static void exigirClave(String propiedad, String valor) {
@@ -202,7 +214,7 @@ public class DatosPrueba implements ApplicationRunner {
             String linea;
             while ((linea = r.readLine()) != null) {
                 if (linea.isBlank()) continue;
-                res.add(linea.trim().split(";"));
+                res.add(linea.trim().split(";", -1));
             }
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo leer " + recurso.getPath(), e);

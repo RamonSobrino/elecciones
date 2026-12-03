@@ -58,15 +58,20 @@ public class ServicioPanel {
 
     /** Totales de un ámbito (el "Bloque" del contrato). */
     private static final class Acumulador {
-        int mesas, mesas14, mesas18, mesasEscrutadas;
-        long censo, censo14, votantes14, censo18, votantes18, censoEscrutado, votantes, blancos, nulos;
+        int mesas, mesasEscrutadas;
+        long censo, censoEscrutado, votantes, blancos, nulos;
+        /** Por lectura de participación (12, 14, 16, 18): mesas que la han enviado, su censo y sus votantes. */
+        final int[] mesasP = new int[4];
+        final long[] censoP = new long[4];
+        final long[] votantesP = new long[4];
         final Map<String, Long> votos = new LinkedHashMap<>();
 
-        void sumar(Mesa m, Envio p14, Envio p18, Envio esc) {
+        void sumar(Mesa m, Envio[] p, Envio esc) {
             mesas++;
             censo += m.getCenso();
-            if (p14 != null) { mesas14++; censo14 += m.getCenso(); votantes14 += p14.getVotantes(); }
-            if (p18 != null) { mesas18++; censo18 += m.getCenso(); votantes18 += p18.getVotantes(); }
+            for (int i = 0; i < p.length; i++) {
+                if (p[i] != null) { mesasP[i]++; censoP[i] += m.getCenso(); votantesP[i] += p[i].getVotantes(); }
+            }
             if (esc != null) {
                 mesasEscrutadas++;
                 censoEscrutado += m.getCenso();
@@ -78,9 +83,11 @@ public class ServicioPanel {
         }
 
         void sumar(Acumulador o) {
-            mesas += o.mesas; mesas14 += o.mesas14; mesas18 += o.mesas18; mesasEscrutadas += o.mesasEscrutadas;
-            censo += o.censo; censo14 += o.censo14; votantes14 += o.votantes14; censo18 += o.censo18;
-            votantes18 += o.votantes18; censoEscrutado += o.censoEscrutado; votantes += o.votantes;
+            mesas += o.mesas; mesasEscrutadas += o.mesasEscrutadas;
+            for (int i = 0; i < mesasP.length; i++) {
+                mesasP[i] += o.mesasP[i]; censoP[i] += o.censoP[i]; votantesP[i] += o.votantesP[i];
+            }
+            censo += o.censo; censoEscrutado += o.censoEscrutado; votantes += o.votantes;
             blancos += o.blancos; nulos += o.nulos;
             o.votos.forEach((s, v) -> votos.merge(s, v, Long::sum));
         }
@@ -88,12 +95,12 @@ public class ServicioPanel {
         Map<String, Object> aMapa(Map<String, Object> destino) {
             destino.put("mesas", mesas);
             destino.put("censo", censo);
-            destino.put("mesas14", mesas14);
-            destino.put("censo14", censo14);
-            destino.put("votantes14", votantes14);
-            destino.put("mesas18", mesas18);
-            destino.put("censo18", censo18);
-            destino.put("votantes18", votantes18);
+            for (int i = 0; i < mesasP.length; i++) {
+                int hora = TipoEnvio.PARTICIPACIONES.get(i).hora();
+                destino.put("mesas" + hora, mesasP[i]);
+                destino.put("censo" + hora, censoP[i]);
+                destino.put("votantes" + hora, votantesP[i]);
+            }
             destino.put("mesasEscrutadas", mesasEscrutadas);
             destino.put("censoEscrutado", censoEscrutado);
             destino.put("votantes", votantes);
@@ -156,16 +163,19 @@ public class ServicioPanel {
                 entrada.getValue().sort(Comparator.comparing(Mesa::getCodigo));
                 for (Mesa m : entrada.getValue()) {
                     Map<TipoEnvio, Envio> d = porMesa.getOrDefault(m.getId(), Map.of());
-                    Envio p14 = d.get(TipoEnvio.PARTICIPACION_14);
-                    Envio p18 = d.get(TipoEnvio.PARTICIPACION_18);
+                    Envio[] p = new Envio[TipoEnvio.PARTICIPACIONES.size()];
+                    for (int i = 0; i < p.length; i++) p[i] = d.get(TipoEnvio.PARTICIPACIONES.get(i));
                     Envio esc = d.get(TipoEnvio.ESCRUTINIO);
-                    totalConcejo.sumar(m, p14, p18, esc);
+                    totalConcejo.sumar(m, p, esc);
                     Map<String, Object> mm = new LinkedHashMap<>();
                     mm.put("codigo", m.getCodigo());
                     mm.put("colegio", m.getColegio());
+                    mm.put("localidad", m.getLocalidad());
+                    mm.put("direccion", m.getDireccion());
                     mm.put("censo", m.getCenso());
-                    mm.put("p14", votantes(p14));
-                    mm.put("p18", votantes(p18));
+                    for (int i = 0; i < p.length; i++) {
+                        mm.put("p" + TipoEnvio.PARTICIPACIONES.get(i).hora(), votantes(p[i]));
+                    }
                     mm.put("escrutinio", esc == null ? null : escrutinio(esc, siglas));
                     listaMesas.add(mm);
                 }

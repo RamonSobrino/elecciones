@@ -27,7 +27,8 @@ public class ServicioResultados {
                           long nulos, Map<String, Long> votos, Map<String, Integer> escanos) {}
 
     public record ResultadoMesa(String mesa, String concejo, String circunscripcion, int censo,
-                                Integer participacion14, Integer participacion18, Integer votantesEscrutinio,
+                                Integer participacion12, Integer participacion14,
+                                Integer participacion16, Integer participacion18, Integer votantesEscrutinio,
                                 Integer versionEscrutinio) {}
 
     public record Resumen(Totales asturias, Map<String, Totales> porCircunscripcion, List<ResultadoMesa> mesas) {}
@@ -73,7 +74,8 @@ public class ServicioResultados {
                 }
             }
             filas.add(new ResultadoMesa(m.getCodigo(), m.getConcejo(), circ, m.getCenso(),
-                    votantes(datos.get(TipoEnvio.PARTICIPACION_14)), votantes(datos.get(TipoEnvio.PARTICIPACION_18)),
+                    votantes(datos.get(TipoEnvio.PARTICIPACION_12)), votantes(datos.get(TipoEnvio.PARTICIPACION_14)),
+                    votantes(datos.get(TipoEnvio.PARTICIPACION_16)), votantes(datos.get(TipoEnvio.PARTICIPACION_18)),
                     votantes(esc), esc == null ? null : esc.getVersion()));
         }
 

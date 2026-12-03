@@ -96,7 +96,9 @@ export interface Ficha {
   mesasEscrutadas: number;
   pctMesas: number;
   pctCenso: number;
+  p12: ParticipacionHora;
   p14: ParticipacionHora;
+  p16: ParticipacionHora;
   p18: ParticipacionHora;
   filas: FilaFicha[];
   blancos: number;
@@ -132,7 +134,9 @@ export function fichaConcejo(
     mesasEscrutadas: b.mesasEscrutadas,
     pctMesas: p.pctMesas,
     pctCenso: p.pctCenso,
+    p12: participacion(b, 12),
     p14: participacion(b, 14),
+    p16: participacion(b, 16),
     p18: participacion(b, 18),
     filas: filasResultado(b, candidaturas, reparto?.escanos).map((f) => ({
       siglas: f.siglas,

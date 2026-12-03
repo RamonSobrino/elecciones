@@ -1,22 +1,29 @@
 import { Component, computed, input, signal } from '@angular/core';
-import { Candidatura, Circunscripcion, ConcejoApi, Mesa, TipoPendiente } from '../modelo';
+import { Candidatura, HORAS, HoraParticipacion, Circunscripcion, ConcejoApi, Mesa, TipoPendiente } from '../modelo';
 import {
   estaPendiente,
   formatoNumero,
   formatoPorcentaje,
   masVotada,
   normalizar,
-  participacion,
+  participacionMesa,
+  participaciones,
   progresoEscrutinio,
+  ultimaParticipacion,
 } from '../nucleo/calculos';
 import { colorCandidatura } from '../nucleo/colores';
+
+/** ¿La mesa coincide con el texto buscado (ya normalizado)? Por código, local o localidad. */
+function coincideMesa(m: Mesa, q: string): boolean {
+  return [m.codigo, m.colegio, m.localidad].some((t) => !!t && normalizar(t).includes(q));
+}
 
 interface FilaMesa {
   codigo: string;
   colegio: string;
+  localidad: string;
   censo: string;
-  p14: string | null;
-  p18: string | null;
+  horas: (string | null)[];
   escrutinio: string | null;
   votos: string[];
 }
@@ -26,8 +33,8 @@ interface FilaConcejo {
   nombre: string;
   pct: number;
   progreso: string;
-  p14: string;
-  p18: string;
+  participacion: string;
+  participacionTitulo: string;
   lider: string | null;
   colorLider: string;
   pendientes: number;
@@ -43,8 +50,8 @@ interface FilaConcejo {
         <input
           type="search"
           class="busqueda"
-          placeholder="Buscar concejo o código de mesa"
-          aria-label="Buscar concejo o código de mesa"
+          placeholder="Buscar concejo, mesa, local o localidad"
+          aria-label="Buscar concejo, mesa, local o localidad"
           [value]="busqueda()"
           (input)="busqueda.set($any($event.target).value)"
         />
@@ -52,7 +59,9 @@ interface FilaConcejo {
           Solo con pendientes de
           <select [value]="filtro()" (change)="filtro.set($any($event.target).value)">
             <option value="">— todos —</option>
+            <option value="PARTICIPACION_12">Participación 12 h</option>
             <option value="PARTICIPACION_14">Participación 14 h</option>
+            <option value="PARTICIPACION_16">Participación 16 h</option>
             <option value="PARTICIPACION_18">Participación 18 h</option>
             <option value="ESCRUTINIO">Escrutinio</option>
           </select>
@@ -80,7 +89,7 @@ interface FilaConcejo {
                   <span class="progreso-barra"><span [style.width.%]="f.pct"></span></span>
                   <span class="progreso-texto">{{ f.progreso }}</span>
                 </span>
-                <span class="concejo-part suave">14 h {{ f.p14 }} · 18 h {{ f.p18 }}</span>
+                <span class="concejo-part suave" [attr.title]="f.participacionTitulo">{{ f.participacion }}</span>
                 <span class="concejo-lider">
                   @if (f.lider) {
                     <span class="muestra" [style.background]="f.colorLider"></span>{{ f.lider }}
@@ -97,8 +106,9 @@ interface FilaConcejo {
                   <table class="tabla compacta">
                     <thead>
                       <tr>
-                        <th>Mesa</th><th>Colegio</th><th class="num">Censo</th>
-                        <th>14 h</th><th>18 h</th><th>Escrutinio</th>
+                        <th>Mesa</th><th>Local</th><th class="num">Censo</th>
+                        @for (h of horas; track h) { <th>{{ h }} h</th> }
+                        <th>Escrutinio</th>
                         @for (k of candidaturasOrdenadas(); track k.siglas) {
                           <th class="num"><span class="muestra" [style.background]="k.color"></span>{{ k.siglas }}</th>
                         }
@@ -108,17 +118,21 @@ interface FilaConcejo {
                       @for (m of mesas; track m.codigo) {
                         <tr>
                           <td class="codigo">{{ m.codigo }}</td>
-                          <td>{{ m.colegio }}</td>
+                          <td class="local">
+                            {{ m.colegio }}
+                            @if (m.localidad) { <small class="suave">{{ m.localidad }}</small> }
+                          </td>
                           <td class="num">{{ m.censo }}</td>
-                          <td><span class="chip" [class.si]="m.p14 !== null">{{ m.p14 ?? '—' }}</span></td>
-                          <td><span class="chip" [class.si]="m.p18 !== null">{{ m.p18 ?? '—' }}</span></td>
+                          @for (h of m.horas; track $index) {
+                            <td><span class="chip" [class.si]="h !== null">{{ h ?? '—' }}</span></td>
+                          }
                           <td><span class="chip" [class.si]="m.escrutinio !== null">{{ m.escrutinio ?? '—' }}</span></td>
                           @for (v of m.votos; track $index) {
                             <td class="num">{{ v }}</td>
                           }
                         </tr>
                       } @empty {
-                        <tr><td [attr.colspan]="6 + candidaturas().length" class="suave">Sin mesas que coincidan.</td></tr>
+                        <tr><td [attr.colspan]="4 + horas.length + candidaturas().length" class="suave">Sin mesas que coincidan.</td></tr>
                       }
                     </tbody>
                   </table>
@@ -137,6 +151,7 @@ export class Arbol {
   readonly circunscripciones = input.required<Circunscripcion[]>();
   readonly candidaturas = input.required<Candidatura[]>();
 
+  protected readonly horas = HORAS;
   protected readonly busqueda = signal('');
   protected readonly filtro = signal<TipoPendiente | ''>('');
   private readonly abiertos = signal<ReadonlySet<string>>(new Set());
@@ -161,7 +176,7 @@ export class Arbol {
         if (tipo && mesasPendientes.length === 0) continue;
         let mesasCoinciden = mesasPendientes;
         if (!coincideNombre) {
-          mesasCoinciden = mesasPendientes.filter((m) => normalizar(m.codigo).includes(q));
+          mesasCoinciden = mesasPendientes.filter((m) => coincideMesa(m, q));
           if (mesasCoinciden.length === 0) continue;
         }
         const clave = `${c.nombre}|${co.nombre}`;
@@ -203,14 +218,17 @@ export class Arbol {
     const bloque = { ...co, mesas: total };
     const prog = progresoEscrutinio({ ...bloque, mesasEscrutadas: co.mesasEscrutadas ?? escrutadas });
     const texto = (v: number | null) => (v === null ? '—' : formatoPorcentaje(v));
+    const ultima = ultimaParticipacion(bloque);
     const lider = masVotada(bloque);
     return {
       clave,
       nombre: co.nombre,
       pct: prog.pctMesas,
       progreso: `${prog.mesas}/${total}`,
-      p14: texto(participacion(bloque, 14).pct),
-      p18: texto(participacion(bloque, 18).pct),
+      participacion: ultima ? `${ultima.hora} h ${texto(ultima.pct)}` : 'Sin participación',
+      participacionTitulo: participaciones(bloque)
+        .map((p) => `${p.hora} h: ${texto(p.datos.pct)}`)
+        .join(' · '),
       lider: lider ? `${lider.siglas} ${formatoPorcentaje(lider.pct)}` : null,
       colorLider: lider ? colorCandidatura(lider.siglas) : 'transparent',
       pendientes,
@@ -224,9 +242,12 @@ export class Arbol {
     return {
       codigo: m.codigo,
       colegio: m.colegio,
+      localidad: m.localidad ?? '',
       censo: formatoNumero(m.censo),
-      p14: m.p14 == null ? null : formatoNumero(m.p14),
-      p18: m.p18 == null ? null : formatoNumero(m.p18),
+      horas: HORAS.map((h: HoraParticipacion) => {
+        const v = participacionMesa(m, h);
+        return v === null ? null : formatoNumero(v);
+      }),
       escrutinio: m.escrutinio ? formatoNumero(m.escrutinio.votantes) : null,
       votos: siglas.map((s) => (m.escrutinio ? formatoNumero(votos[s] ?? 0) : '')),
     };

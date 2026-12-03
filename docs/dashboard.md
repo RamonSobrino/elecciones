@@ -11,16 +11,20 @@ circunscripción > concejo > mesa, mesas pendientes y reparto de escaños D'Hond
 
 ## Datos maestros de mesas
 
-- `servidor/src/main/resources/prueba/secciones-asturias-2023.csv`: las 832 secciones censales reales de Asturias
-  en las elecciones del 28-M-2023 (municipales y autonómicas fueron el mismo día con las mismas mesas) y su censo
-  (CER). Origen: ficheros por mesa del Ministerio del Interior (infoelectoral, `04202305_MESA`), agregados por sección
-  en el proyecto público AtlasElectoral.
-- El número de mesas de cada sección no viene en ese agregado: se estima con una mesa por cada 800 electores
-  (sale 1.456 mesas; en 2023 hubo unas 1.440). Letra `U` si la sección tiene una sola mesa, `A`, `B`... si tiene varias.
-- Para cargar las mesas oficiales exactas: descargar `04202305_MESA.zip` de infoelectoral.interior.gob.es en un
-  navegador, y ejecutar `python3 herramientas/mesas_infoelectoral.py 09042305.DAT > servidor/src/main/resources/prueba/mesas-asturias.csv`.
-  Si ese fichero existe, `DatosPrueba` lo usa en lugar de la estimación.
-- Código de mesa: `33-<ine3>-<distrito>-<seccion>-<letra>`, p. ej. `33-044-01-001-U`.
+- Fuente: relación de secciones, mesas y locales electorales del BOPA núm. 197 de 12-10-2026 (Cód. 2026-08339,
+  https://www.asturias.es/bopa/2026/10/12/2026-08339.pdf), para las elecciones generales del 29-N-2026.
+- `servidor/src/main/resources/prueba/mesas-asturias.csv`: las 1.443 mesas oficiales. Cabecera
+  `ine;distrito;seccion;mesa;censo;local;direccion;localidad`. El censo por mesa es una **estimación**: el censo de
+  la sección en 2023 repartido entre sus mesas (el BOPA no publica el censo por mesa). Algunas mesas no traen
+  dirección o localidad en la fuente: se guardan como `null`.
+- El nombre de la mesa es su código oficial (distrito, sección, letra), pero cada mesa se ubica en un local con nombre
+  propio (colegio, casa de cultura, ayuntamiento...): `colegio` es el nombre del local, y `direccion` y `localidad`
+  dicen dónde está. Se guardan en la tabla `mesa` (columnas `direccion` y `localidad`, migración V4).
+- Respaldo: si no existe `mesas-asturias.csv`, `DatosPrueba` estima las mesas desde
+  `secciones-asturias-2023.csv` (832 secciones censales reales del 28-M-2023 con su censo): una mesa por cada 800
+  electores (1.456 mesas), colegio genérico "Local de la sección ..." y sin dirección ni localidad.
+- Código de mesa: `33-<ine3>-<distrito>-<seccion>-<letra>`, p. ej. `33-001-01-001-B` (Allande, Berducedo). Letra `U`
+  si la sección tiene una sola mesa, `A`, `B`... si tiene varias.
 
 ## API (solo coordinación, prefijo `/coordinacion`)
 
@@ -54,8 +58,10 @@ circunscripción > concejo > mesa, mesas pendientes y reparto de escaños D'Hond
         "siguiente": {"siglas": "VOX", "cociente": 4000.0, "votosQueFaltan": 200}
       },
       "mesas": [{
-        "codigo": "33-044-01-001-U", "colegio": "...", "censo": 812,
-        "p14": 120, "p18": 300,       // votantes o null si no ha llegado
+        "codigo": "33-001-01-001-B", "colegio": "EDIFICIO ESCOLAR DE BERDUCEDO",
+        "localidad": "BERDUCEDO", "direccion": "BERDUCEDO S/N, 33887 ALLANDE",   // pueden ser null
+        "censo": 352,
+        "p12": 40, "p14": 80, "p16": 120, "p18": null,   // votantes o null si no ha llegado
         "escrutinio": {"votantes": 540, "blancos": 5, "nulos": 3, "votos": {"PSOE": 200}, "version": 1,
                        "recibidoEn": "..."}   // o null
       }]
@@ -64,8 +70,8 @@ circunscripción > concejo > mesa, mesas pendientes y reparto de escaños D'Hond
 }
 ```
 
-`Bloque` (totales de un ámbito): `mesas`, `censo`, `mesas14`, `censo14`, `votantes14`, `mesas18`, `censo18`,
-`votantes18`, `mesasEscrutadas`, `censoEscrutado`, `votantes`, `blancos`, `nulos`, `votos` (siglas → votos).
+`Bloque` (totales de un ámbito): `mesas`, `censo`, y para cada hora de participación (12, 14, 16 y 18) `mesasHH`,
+`censoHH` y `votantesHH` (p. ej. `mesas12`, `censo12`, `votantes12`), `mesasEscrutadas`, `censoEscrutado`, `votantes`, `blancos`, `nulos`, `votos` (siglas → votos).
 En `concejos[]` la clave `mesas` es la lista de mesas (el número es su longitud); en Asturias y circunscripciones es el número.
 La participación a una hora es `votantesHH / censoHH` (solo mesas que la han comunicado).
 
@@ -94,13 +100,15 @@ El panel calculado se guarda en memoria por versión.
 
 ### Ya existente
 
-- `GET /coordinacion/mesas-pendientes?tipo=PARTICIPACION_14|PARTICIPACION_18|ESCRUTINIO`: mesas sin dato y
-  teléfono de sus interventores.
+- `GET /coordinacion/mesas-pendientes?tipo=PARTICIPACION_12|PARTICIPACION_14|PARTICIPACION_16|PARTICIPACION_18|ESCRUTINIO`:
+  mesas sin dato (con `codigo`, `concejo`, `colegio`, `localidad`) y teléfono de sus interventores.
+- `GET /mis-mesas` (app móvil): cada mesa lleva también `localidad` y `direccion`.
+- `GET /resultados`: cada mesa lleva `participacion12`, `participacion14`, `participacion16` y `participacion18`.
 
 ## Web (`dashboard/`, Angular)
 
 - Entrada con usuario de coordinación.
-- Cabecera: % escrutado, participación 14 h y 18 h, estado de la conexión en directo, hora de la última actualización.
+- Cabecera: % escrutado, participación a las 12, 14, 16 y 18 h, estado de la conexión en directo, hora de la última actualización.
 - Hemiciclo de 45 escaños (mayoría 23) y tarjetas por circunscripción con escaños, % de voto, barrera,
   último escaño y votos que le faltan al siguiente.
 - Árbol circunscripción > concejo > mesa con progreso, búsqueda y filtro de pendientes.

@@ -57,14 +57,12 @@ import { colorCandidatura } from '../nucleo/colores';
             <span class="dato-valor">{{ pct(f.pctCenso) }}</span>
             <span class="suave">del censo escrutado</span>
           </div>
-          <div class="dato">
-            <span class="dato-valor">{{ f.p14.pct === null ? '—' : pct(f.p14.pct) }}</span>
-            <span class="suave">participación 14 h · {{ f.p14.mesas }}/{{ f.p14.mesasTotal }} mesas</span>
-          </div>
-          <div class="dato">
-            <span class="dato-valor">{{ f.p18.pct === null ? '—' : pct(f.p18.pct) }}</span>
-            <span class="suave">participación 18 h · {{ f.p18.mesas }}/{{ f.p18.mesasTotal }} mesas</span>
-          </div>
+          @for (h of horasFicha(f); track h.hora) {
+            <div class="dato">
+              <span class="dato-valor">{{ h.datos.pct === null ? '—' : pct(h.datos.pct) }}</span>
+              <span class="suave">participación {{ h.hora }} h · {{ h.datos.mesas }}/{{ h.datos.mesasTotal }} mesas</span>
+            </div>
+          }
         </div>
 
         @if (f.reparto) {
@@ -206,6 +204,15 @@ export class Ayuntamientos {
 
   protected fichasDe(f: Ficha) {
     return f.filas.filter((x) => x.concejales > 0).map((x) => ({ ...x, color: colorCandidatura(x.siglas) }));
+  }
+
+  protected horasFicha(f: Ficha) {
+    return [
+      { hora: 12, datos: f.p12 },
+      { hora: 14, datos: f.p14 },
+      { hora: 16, datos: f.p16 },
+      { hora: 18, datos: f.p18 },
+    ];
   }
 
   protected sinRepartir(f: Ficha): number {

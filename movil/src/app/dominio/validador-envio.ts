@@ -1,4 +1,10 @@
-import { TipoEnvio } from './modelos';
+import { horaDeTipo, TipoEnvio } from './modelos';
+
+/** Participación ya enviada de la misma mesa, para comparar horas. */
+export interface ParticipacionPrevia {
+  tipo: TipoEnvio;
+  votantes: number;
+}
 
 /** Datos tal como los escribe la persona: un campo vacío o ilegible es null o NaN. */
 export interface DatosValidables {
@@ -22,6 +28,26 @@ export function sumaCandidaturas(votos: Record<string, number | null> | null | u
  * Servicio puro: sin estado ni dependencias.
  */
 export class ValidadorEnvio {
+  /**
+   * Avisos no bloqueantes: los votantes no deberían ser menos que los de una hora anterior
+   * (ni más que los de una hora posterior) ya enviada.
+   */
+  avisos(tipo: TipoEnvio, votantes: number | null, previas: ParticipacionPrevia[]): string[] {
+    const hora = horaDeTipo(tipo);
+    if (hora === undefined || !esEntero(votantes)) return [];
+    const avisos: string[] = [];
+    for (const p of previas) {
+      const h = horaDeTipo(p.tipo);
+      if (h === undefined || h === hora) continue;
+      if (h < hora && votantes < p.votantes) {
+        avisos.push(`A las ${h}:00 enviaste ${p.votantes} votantes y ahora pones ${votantes}: debería ser igual o mayor.`);
+      } else if (h > hora && votantes > p.votantes) {
+        avisos.push(`A las ${h}:00 enviaste ${p.votantes} votantes y ahora pones ${votantes}: debería ser igual o menor.`);
+      }
+    }
+    return avisos;
+  }
+
   validar(d: DatosValidables, censo: number, siglasValidas: string[]): string[] {
     const errores: string[] = [];
 

@@ -15,7 +15,8 @@ public final class Dtos {
 
     public record LoginSalida(String token, String nombre, boolean coordinacion) {}
 
-    public record MesaSalida(String codigo, String concejo, String circunscripcion, String colegio, int censo) {}
+    public record MesaSalida(String codigo, String concejo, String circunscripcion, String colegio, int censo,
+                            String localidad, String direccion) {}
 
     public record CandidaturaSalida(String siglas, String nombre, int orden) {}
 
