@@ -23,7 +23,7 @@ public class ConfiguracionCors {
         List<String> permitidos = origenes.stream().map(String::trim).filter(o -> !o.isEmpty()).toList();
         if (!permitidos.isEmpty()) {
             c.setAllowedOrigins(permitidos);
-            c.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
+            c.setAllowedMethods(List.of("GET", "POST", "PUT", "OPTIONS"));
             c.setAllowedHeaders(List.of("Authorization", "Content-Type"));
             c.setMaxAge(3600L);
         }

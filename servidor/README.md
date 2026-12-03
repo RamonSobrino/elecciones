@@ -56,8 +56,10 @@ Los errores devuelven `{"errores": ["mensaje en español", ...]}`.
 | Método y ruta | Quién | Descripción |
 |---|---|---|
 | `GET /salud` | público | Devuelve `{"estado":"ok"}` |
-| `POST /auth/login` | público | Devuelve el token, el nombre y si es coordinación. 401 si los datos son incorrectos |
-| `GET /mis-mesas` | interventor | Sus mesas (por código) y la lista de candidaturas |
+| `POST /auth/login` | público | Devuelve token, nombre, `coordinacion`, `perfil` y `debeCambiarPassword`. 401 si los datos son incorrectos o el usuario está inactivo |
+| `GET /mis-mesas` | interventor, apoderado | Sus mesas (las de sus concejos si es apoderado), `perfil`, `concejos` y la lista de candidaturas |
+| `POST /auth/cambiar-password` | cualquier usuario | Cambia la clave propia (204). Obligatorio tras recibir una temporal. Ver `docs/usuarios.md` |
+| `/coordinacion/usuarios`, `/coordinacion/concejos`, `/coordinacion/mesas` | coordinación | Gestión de usuarios. Ver `docs/usuarios.md` |
 | `POST /envios` | interventor | Envía participación o escrutinio. **202** `{"uuidCliente","estado":"ACEPTADO"}` si se acepta y se guardará enseguida; 200 con `duplicado=true` si ya estaba guardado |
 | `GET /envios/{uuid}/estado` | su interventor o coordinación | `{uuidCliente, estado, motivo, version, actualizadoEn}`. Estados: `ACEPTADO`, `GUARDADO`, `RECHAZADO`. 404 si no existe, 403 si es de otro interventor |
 | `GET /resultados` | coordinación | Totales de Asturias y por circunscripción, escaños y datos por mesa |

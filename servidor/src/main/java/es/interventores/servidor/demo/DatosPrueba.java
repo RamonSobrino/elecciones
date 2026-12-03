@@ -26,7 +26,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Datos de PRUEBA GENERAL de Asturias: 78 concejos reales (fichero {@code prueba/concejos-asturias.csv}),
- * las mesas, un interventor por mesa ({@code i0001}, {@code i0002}...) y el usuario {@code coordinacion}.
+ * las mesas, un interventor por mesa ({@code i0001}, {@code i0002}...), un apoderado por concejo
+ * ({@code a33044}...) y el usuario {@code coordinacion}.
  *
  * <p>Las mesas salen de {@code prueba/mesas-asturias.csv}
  * ({@code ine;distrito;seccion;mesa;censo;local;direccion;localidad}): las 1.443 mesas oficiales de la relación de
@@ -98,12 +99,16 @@ public class DatosPrueba implements ApplicationRunner {
         tx.executeWithoutResult(s -> {
             if (circunscripciones.count() > 0 || interventores.count() > 0) {
                 // Despliegues anteriores a la tabla concejo: se completa solo esa tabla.
+                boolean concejosCreados = false;
                 if (concejosRepo.count() == 0 && mesas.count() > 0) {
                     concejosRepo.saveAll(filasConcejo(concejos));
                     log.info("Datos de prueba: creados {} concejos con su número de concejales", concejos.size());
-                } else {
-                    log.info("Datos de prueba: la base ya tiene datos, no se crea nada");
+                    concejosCreados = true;
                 }
+                // Despliegues anteriores a los apoderados: se crean los que falten (uno por concejo).
+                int nuevos = mesas.count() > 0 ? completarApoderados() : 0;
+                if (nuevos > 0) log.info("Datos de prueba: creados {} apoderados que faltaban", nuevos);
+                if (!concejosCreados && nuevos == 0) log.info("Datos de prueba: la base ya tiene datos, no se crea nada");
                 return;
             }
             List<Concejo> guardados = concejosRepo.saveAll(filasConcejo(concejos));
@@ -149,10 +154,30 @@ public class DatosPrueba implements ApplicationRunner {
                 numero++;
             }
             interventores.saveAll(lista);
-            log.info("Datos de prueba creados: {} mesas, {} interventores y {} circunscripciones",
-                    guardadas.size(), lista.size() - 1, circ.size());
+            int apoderados = completarApoderados();
+            log.info("Datos de prueba creados: {} mesas, {} interventores, {} apoderados y {} circunscripciones",
+                    guardadas.size(), lista.size() - 1, apoderados, circ.size());
         });
         cacheCandidaturas.invalidar();
+    }
+
+    /**
+     * Crea un apoderado por concejo ({@code a} + ine de 5 cifras, p. ej. {@code a33044}) con la clave de prueba,
+     * asignado a su concejo, para los concejos que aún no lo tienen. Devuelve cuántos ha creado.
+     */
+    private int completarApoderados() {
+        String hash = null;
+        List<Interventor> nuevos = new ArrayList<>();
+        for (Concejo c : concejosRepo.findAll()) {
+            String usuario = "a" + c.getIne();
+            if (interventores.existsByUsuario(usuario)) continue;
+            if (hash == null) hash = encoder.encode(clavePrueba);
+            Interventor a = new Interventor(usuario, "Apoderado de " + c.getNombre(), "600000000", hash, Perfil.APODERADO);
+            a.getConcejos().add(c);
+            nuevos.add(a);
+        }
+        interventores.saveAll(nuevos);
+        return nuevos.size();
     }
 
     /**

@@ -78,6 +78,11 @@ public class DatosDemo implements ApplicationRunner {
             Interventor luis = new Interventor("luis", "Luis", "600000002", encoder.encode("clave-luis"), false);
             luis.getMesas().add(m2);
             interventores.save(luis);
+            // Apoderado de ejemplo: puede enviar datos de todas las mesas de Oviedo y Gijón.
+            Interventor pedro = new Interventor("pedro", "Pedro", "600000003", encoder.encode("clave-pedro"), Perfil.APODERADO);
+            pedro.getConcejos().add(cjs.get(0));
+            pedro.getConcejos().add(cjs.get(1));
+            interventores.save(pedro);
         });
         cacheCandidaturas.invalidar();
     }
