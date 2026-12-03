@@ -16,6 +16,9 @@ interventores:
   jwt-secreto: ${JWT_SECRETO:}
   # El token dura toda la jornada electoral.
   jwt-horas: ${JWT_HORAS:20}
+  # Orígenes (separados por comas) desde los que un navegador puede llamar a la API. Vacío = ninguno.
+  # Solo hace falta para servir la app móvil en un navegador; el APK no lo necesita.
+  cors-origenes: ${CORS_ORIGENES:}
 
 # Configuración de Kafka, en su propio fichero.
 spring.config.import: classpath:kafka.yml

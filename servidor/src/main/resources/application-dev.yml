@@ -8,3 +8,4 @@ spring:
 interventores:
   jwt-secreto: clave-solo-para-desarrollo-no-usar-en-produccion
   datos-demo: true
+  cors-origenes: http://localhost:4200,http://localhost:4300,https://localhost,http://localhost
