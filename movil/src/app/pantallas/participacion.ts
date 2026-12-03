@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Envio, ETIQUETA_TIPO, horaSugerida, HORAS_PARTICIPACION, Mesa, TipoEnvio, tipoDeHora } from '../dominio/modelos';
+import { AVISO_COORDINACION, datosDeCoordinacion, estaBloqueado, Envio, ETIQUETA_TIPO, horaSugerida, HORAS_PARTICIPACION, Mesa, TipoEnvio, tipoDeHora } from '../dominio/modelos';
 import { ValidadorEnvio } from '../dominio/validador-envio';
 import { ColaEnvios } from '../envios/cola-envios';
 import { ApiServidor } from '../nucleo/api-servidor';
@@ -17,23 +17,30 @@ import { parseEntero } from '../nucleo/numeros';
       @if (m.colegio) {
         <p class="suave">{{ m.colegio }}@if (m.localidad) { · {{ m.localidad }} }</p>
       }
-      @if (!confirmando()) {
+      @if (!confirmando() || bloqueado()) {
         <div class="horas" role="group" aria-label="Hora de la participación">
           @for (h of horas; track h) {
             <button type="button" class="boton secundario" [class.activa]="hora() === h"
-                    [attr.aria-pressed]="hora() === h" (click)="elegirHora(h)">{{ h }} h</button>
+                    [attr.aria-pressed]="hora() === h" (click)="elegirHora(h)">{{ h }} h@if (horaBloqueada(h)) { 🔒 }</button>
           }
         </div>
-        <label for="votantes">Votantes que han votado</label>
-        <input id="votantes" inputmode="numeric" autocomplete="off" [value]="texto()"
-               (input)="texto.set($any($event.target).value)" />
-        @for (e of errores(); track e) {
-          <p class="error" role="alert">{{ e }}</p>
+        @if (bloqueado()) {
+          <p class="aviso-local" role="status" id="aviso-coordinacion">{{ avisoCoordinacion }}</p>
+          <section class="tarjeta" aria-label="Dato de coordinación">
+            <div class="linea"><span>Votantes que han votado</span><strong>{{ datosCoord()?.votantes ?? '—' }}</strong></div>
+          </section>
+        } @else {
+          <label for="votantes">Votantes que han votado</label>
+          <input id="votantes" inputmode="numeric" autocomplete="off" [value]="texto()"
+                 (input)="texto.set($any($event.target).value)" />
+          @for (e of errores(); track e) {
+            <p class="error" role="alert">{{ e }}</p>
+          }
+          @for (a of avisos(); track a) {
+            <p class="aviso-local" role="status">{{ a }}</p>
+          }
+          <button class="boton" (click)="revisar()">Revisar y enviar</button>
         }
-        @for (a of avisos(); track a) {
-          <p class="aviso-local" role="status">{{ a }}</p>
-        }
-        <button class="boton" (click)="revisar()">Revisar y enviar</button>
       } @else {
         <section class="tarjeta" aria-label="Resumen">
           <h2>Confirma el envío</h2>
@@ -62,9 +69,12 @@ export class Participacion {
   protected readonly hora = signal<number>(this.horaInicial());
   protected readonly tipo = computed<TipoEnvio>(() => tipoDeHora(this.hora()) ?? 'PARTICIPACION_14');
   protected readonly titulo = computed(() => ETIQUETA_TIPO[this.tipo()]);
-  protected readonly mesa = signal<Mesa | undefined>(
-    inject(ApiServidor).misMesasGuardadas()?.mesas.find((m) => m.codigo === this.codigo),
-  );
+  private readonly api = inject(ApiServidor);
+  protected readonly mesa = computed<Mesa | undefined>(() => this.api.mesas()?.mesas.find((m) => m.codigo === this.codigo));
+  protected readonly avisoCoordinacion = AVISO_COORDINACION;
+  /** Coordinación ya fijó la participación de la hora elegida: solo lectura y sin reenvío. */
+  protected readonly bloqueado = computed(() => estaBloqueado(this.mesa(), this.tipo()));
+  protected readonly datosCoord = computed(() => datosDeCoordinacion(this.mesa(), this.tipo()));
 
   protected readonly texto = signal('');
   protected readonly votantes = computed(() => parseEntero(this.texto()));
@@ -88,6 +98,15 @@ export class Participacion {
     return horaSugerida(new Date(), enviadas);
   }
 
+  constructor() {
+    void this.api.refrescar(); // por si coordinación ha fijado el dato desde la última vez
+  }
+
+  protected horaBloqueada(h: number): boolean {
+    const t = tipoDeHora(h);
+    return !!t && estaBloqueado(this.mesa(), t);
+  }
+
   protected elegirHora(h: number): void {
     this.hora.set(h);
     this.errores.set([]);
@@ -95,7 +114,7 @@ export class Participacion {
 
   protected revisar(): void {
     const m = this.mesa();
-    if (!m) return;
+    if (!m || this.bloqueado()) return;
     const errores = this.validador.validar({ tipo: this.tipo(), votantes: this.votantes() }, m.censo, []);
     this.errores.set(errores);
     this.confirmando.set(errores.length === 0);
@@ -103,7 +122,7 @@ export class Participacion {
 
   protected async confirmar(): Promise<void> {
     const votantes = this.votantes();
-    if (this.guardando() || votantes === null) return;
+    if (this.guardando() || votantes === null || this.bloqueado()) return;
     this.guardando.set(true);
     // Primero se guarda en local (no se pierde aunque se cierre la app); el envío sale después.
     await this.cola.encolar({ mesa: this.codigo, tipo: this.tipo(), votantes });

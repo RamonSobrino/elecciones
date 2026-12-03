@@ -229,4 +229,36 @@ describe('ColaEnvios', () => {
     expect(g.estado).toBe('pendiente');
     expect(g.ultimoError).toBe('boom');
   });
+
+  const MOTIVO = 'Este dato lo ha introducido coordinación y ya no se puede modificar desde la app.';
+
+  it('un 409 al enviar marca el envío rechazado con el motivo, no lo reintenta y avisa del rechazo', async () => {
+    await cola.encolar(datos(10));
+    canal.respuestas = [{ resultado: 'rechazado', errores: [MOTIVO] }];
+    expect(cola.rechazos()).toBe(0);
+    await cola.procesar({ forzar: true });
+    const g = (await almacen.listar())[0];
+    expect(g.estado).toBe('rechazado');
+    expect(g.errores).toEqual([MOTIVO]);
+    expect(g.proximoIntento).toBeUndefined();
+    expect(cola.rechazos()).toBe(1);
+    await cola.procesar({ forzar: true });
+    await cola.procesar({ forzar: true });
+    expect(canal.enviados).toHaveLength(1); // no se reintenta
+  });
+
+  it('RECHAZADO al consultar el estado del envío aceptado lo marca rechazado con motivo y avisa', async () => {
+    await cola.encolar(datos(10));
+    canal.respuestas = [{ resultado: 'aceptado' }];
+    await cola.procesar();
+    canal.estado = { resultado: 'rechazado', errores: [MOTIVO] };
+    await cola.procesar();
+    const g = (await almacen.listar())[0];
+    expect(g.estado).toBe('rechazado');
+    expect(g.errores).toEqual([MOTIVO]);
+    expect(cola.rechazos()).toBe(1);
+    await cola.procesar();
+    expect(canal.consultas).toHaveLength(2); // ya no se consulta más
+    expect(canal.enviados).toHaveLength(1);
+  });
 });

@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Candidatura, ETIQUETA_TIPO, Mesa, TipoEnvio } from '../dominio/modelos';
+import { AVISO_COORDINACION, Candidatura, datosDeCoordinacion, estaBloqueado, ETIQUETA_TIPO, Mesa, TipoEnvio } from '../dominio/modelos';
 import { ValidadorEnvio, sumaCandidaturas } from '../dominio/validador-envio';
 import { ColaEnvios } from '../envios/cola-envios';
 import { ApiServidor } from '../nucleo/api-servidor';
@@ -13,11 +13,21 @@ import { parseEntero } from '../nucleo/numeros';
     <a class="volver" routerLink="/mesa">&larr; Mi mesa</a>
     <h1>{{ titulo }}</h1>
     @if (mesa(); as m) {
-      @if (candidaturas().length === 0) {
+      @if (candidaturas().length === 0 && !bloqueado()) {
         <p class="error" role="alert">Esta mesa no trae candidaturas para este escrutinio. Vuelve a Mi mesa y actualiza.</p>
       } @else {
       <p>Mesa {{ m.codigo }} · Censo {{ m.censo }}</p>
-      @if (!confirmando()) {
+      @if (bloqueado()) {
+        <p class="aviso-local" role="status" id="aviso-coordinacion">{{ avisoCoordinacion }}</p>
+        <section class="tarjeta" aria-label="Datos de coordinación">
+          @for (c of candidaturas(); track c.siglas) {
+            <div class="linea"><span>{{ c.siglas }}</span><strong>{{ datosCoord()?.votosCandidaturas?.[c.siglas] ?? '—' }}</strong></div>
+          }
+          <div class="linea"><span>Blancos</span><strong>{{ datosCoord()?.votosBlancos ?? '—' }}</strong></div>
+          <div class="linea"><span>Nulos</span><strong>{{ datosCoord()?.votosNulos ?? '—' }}</strong></div>
+          <div class="linea"><span>Votantes</span><strong>{{ datosCoord()?.votantes ?? '—' }}</strong></div>
+        </section>
+      } @else if (!confirmando()) {
         @for (c of candidaturas(); track c.siglas) {
           <label [for]="'c-' + c.siglas">{{ c.siglas }} <span class="suave">{{ c.nombre }}</span></label>
           <input [id]="'c-' + c.siglas" inputmode="numeric" autocomplete="off" [value]="votosTexto()[c.siglas] ?? ''"
@@ -67,15 +77,20 @@ export class Escrutinio {
   private readonly validador = new ValidadorEnvio();
 
   private readonly codigo = this.ruta.snapshot.paramMap.get('codigo') ?? '';
-  private readonly guardadas = inject(ApiServidor).misMesasGuardadas();
-  protected readonly mesa = signal<Mesa | undefined>(this.guardadas?.mesas.find((m) => m.codigo === this.codigo));
+  private readonly api = inject(ApiServidor);
+  private readonly guardadas = this.api.mesas;
+  protected readonly mesa = computed<Mesa | undefined>(() => this.guardadas()?.mesas.find((m) => m.codigo === this.codigo));
   protected readonly tipo: TipoEnvio = this.ruta.snapshot.data['tipo'] === 'ESCRUTINIO_MUNICIPAL' ? 'ESCRUTINIO_MUNICIPAL' : 'ESCRUTINIO';
   protected readonly titulo = ETIQUETA_TIPO[this.tipo];
-  protected readonly candidaturas = signal<Candidatura[]>(
-    [...(this.tipo === 'ESCRUTINIO_MUNICIPAL' ? (this.mesa()?.candidaturasMunicipales ?? []) : (this.guardadas?.candidaturas ?? []))].sort(
+  protected readonly candidaturas = computed<Candidatura[]>(() =>
+    [...(this.tipo === 'ESCRUTINIO_MUNICIPAL' ? (this.mesa()?.candidaturasMunicipales ?? []) : (this.guardadas()?.candidaturas ?? []))].sort(
       (a, b) => a.orden - b.orden,
     ),
   );
+  protected readonly avisoCoordinacion = AVISO_COORDINACION;
+  /** Coordinación ya fijó este dato: solo lectura y sin envío. */
+  protected readonly bloqueado = computed(() => estaBloqueado(this.mesa(), this.tipo));
+  protected readonly datosCoord = computed(() => datosDeCoordinacion(this.mesa(), this.tipo));
 
   protected readonly votosTexto = signal<Record<string, string>>({});
   protected readonly blancos = signal('');
@@ -96,6 +111,10 @@ export class Escrutinio {
   protected readonly total = computed(() => this.sumaCand() + this.blancosNum() + this.nulosNum());
   protected readonly cuadra = computed(() => this.votantesNum() !== null && this.total() === this.votantesNum());
 
+  constructor() {
+    void this.api.refrescar(); // por si coordinación ha fijado el dato desde la última vez
+  }
+
   private numero(n: number | null): number {
     return n !== null && Number.isInteger(n) ? n : 0;
   }
@@ -106,7 +125,7 @@ export class Escrutinio {
 
   protected revisar(): void {
     const m = this.mesa();
-    if (!m) return;
+    if (!m || this.bloqueado()) return;
     const errores = this.validador.validar(
       {
         tipo: this.tipo,
@@ -123,7 +142,7 @@ export class Escrutinio {
   }
 
   protected async confirmar(): Promise<void> {
-    if (this.guardando()) return;
+    if (this.guardando() || this.bloqueado()) return;
     this.guardando.set(true);
     // Primero se guarda en local (no se pierde aunque se cierre la app); el envío sale después.
     await this.cola.encolar({

@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { MisMesas } from '../dominio/modelos';
 import { urlServidor } from './configuracion';
@@ -21,6 +21,19 @@ export class ErrorApi extends Error {
 export class ApiServidor {
   private readonly http = inject(HttpClient);
   private readonly sesion = inject(Sesion);
+
+  /** Últimas mesas conocidas (de la última respuesta del servidor o de la copia local). */
+  readonly mesas = signal<MisMesas | null>(this.misMesasGuardadas());
+
+  /** Vuelve a pedir las mesas sin molestar: si no hay sesión o red, se queda lo que había. */
+  async refrescar(): Promise<void> {
+    if (!this.sesion.token()) return;
+    try {
+      await this.misMesas();
+    } catch {
+      /* sin red o sin sesión: se conserva la copia local */
+    }
+  }
 
   async entrar(usuario: string, password: string): Promise<void> {
     try {
@@ -45,6 +58,7 @@ export class ApiServidor {
       } catch {
         /* sin almacenamiento */
       }
+      this.mesas.set(r);
       return r;
     } catch (e) {
       throw this.traducir(e);

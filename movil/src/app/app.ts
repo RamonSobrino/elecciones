@@ -2,6 +2,7 @@ import { Component, effect, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ColaEnvios } from './envios/cola-envios';
 import { DisparadoresCola } from './envios/disparadores-cola';
+import { ApiServidor } from './nucleo/api-servidor';
 import { Sesion } from './nucleo/sesion';
 
 @Component({
@@ -33,11 +34,16 @@ export class App {
   protected readonly disparadores = inject(DisparadoresCola);
   protected readonly sesion = inject(Sesion);
   private readonly router = inject(Router);
+  private readonly api = inject(ApiServidor);
 
   constructor() {
     // Si el servidor rechaza el token al enviar, se pide volver a entrar sin perder nada.
     effect(() => {
       if (this.cola.sesionCaducada()) this.sesion.marcarCaducada();
+    });
+    // Un rechazo (p. ej. dato fijado por coordinación) obliga a refrescar las mesas para bloquear ese dato.
+    effect(() => {
+      if (this.cola.rechazos() > 0) void this.api.refrescar();
     });
     effect(() => {
       if (this.sesion.caducada()) void this.router.navigateByUrl('/entrar');

@@ -33,6 +33,8 @@ export class ColaEnvios {
   /** El servidor pidió volver a entrar: los pendientes se conservan hasta que haya sesión. */
   readonly sesionCaducada = signal(false);
   readonly enviando = signal(false);
+  /** Sube cada vez que el servidor rechaza un envío: quien lo vea debería refrescar /mis-mesas. */
+  readonly rechazos = signal(0);
 
   private enCurso: Promise<void> | null = null;
 
@@ -92,6 +94,7 @@ export class ColaEnvios {
         } else if (respuesta.resultado === 'rechazado') {
           // Los datos no se aceptarán nunca tal cual: no se reintenta. La persona decide si corrige.
           await this.actualizar({ ...envio, estado: 'rechazado', errores: respuesta.errores, proximoIntento: undefined });
+          this.rechazos.update((n) => n + 1);
         } else if (respuesta.resultado === 'sesion-caducada') {
           this.sesionCaducada.set(true);
           break; // se conserva pendiente; sin sesión no tiene sentido seguir
@@ -126,6 +129,7 @@ export class ColaEnvios {
       if (r.resultado === 'enviado') await this.marcarEnviado(envio, r.version);
       else if (r.resultado === 'rechazado') {
         await this.actualizar({ ...envio, estado: 'rechazado', errores: r.errores });
+        this.rechazos.update((n) => n + 1);
       } else if (r.resultado === 'sesion-caducada') {
         this.sesionCaducada.set(true);
         return;

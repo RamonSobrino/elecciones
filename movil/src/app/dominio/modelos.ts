@@ -46,7 +46,25 @@ export interface Mesa {
   censo: number;
   /** Candidaturas del escrutinio municipal del concejo de la mesa (puede faltar). */
   candidaturasMunicipales?: Candidatura[];
+  /** Tipos cuyo dato fijó coordinación: el interventor ya no puede cambiarlos (puede faltar = ninguno). */
+  bloqueados?: string[];
+  /** Valores que puso coordinación, por tipo (para mostrarlos en solo lectura). */
+  datosCoordinacion?: Record<string, DatosCoordinacion>;
 }
+
+export interface DatosCoordinacion {
+  votantes: number;
+  votosBlancos?: number | null;
+  votosNulos?: number | null;
+  votosCandidaturas?: Record<string, number> | null;
+}
+
+export const AVISO_COORDINACION = 'Dato introducido por coordinación. Ya no se puede modificar desde la app.';
+
+export const estaBloqueado = (mesa: Mesa | undefined, tipo: TipoEnvio): boolean => !!mesa?.bloqueados?.includes(tipo);
+
+export const datosDeCoordinacion = (mesa: Mesa | undefined, tipo: TipoEnvio): DatosCoordinacion | undefined =>
+  mesa?.datosCoordinacion?.[tipo];
 
 export interface Candidatura {
   siglas: string;
