@@ -13,9 +13,9 @@ docker compose up -d kafka        # broker Kafka en localhost:9092 (KRaft, sin Z
 mvn spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-`docker-compose.yml` también levanta PostgreSQL 17 (`docker compose up -d postgres`, base `elecciones`, usuario y clave
-`elecciones`) para probar sin H2: arranca sin el perfil `dev` con `DATABASE_URL=jdbc:postgresql://localhost:5432/elecciones`,
-`DATABASE_USER=elecciones`, `DATABASE_PASSWORD=elecciones`, `KAFKA_REPLICAS=1` y `JWT_SECRETO` (32 caracteres o más).
+`docker-compose.yml` también levanta PostgreSQL 17 (`POSTGRES_PASSWORD=<clave local> docker compose up -d postgres`, base y usuario
+`elecciones`, la clave que elijas) para probar sin H2: arranca sin el perfil `dev` con `DATABASE_URL=jdbc:postgresql://localhost:5432/elecciones`,
+`DATABASE_USER=elecciones`, `DATABASE_PASSWORD` con esa misma clave, `KAFKA_REPLICAS=1` y `JWT_SECRETO` (32 caracteres o más).
 El perfil `dev` sigue usando H2, pero necesita el broker Kafka. Las pruebas (`mvn test`) usan Kafka embebido y no necesitan Docker.
 
 El perfil `dev` usa H2 en memoria y crea datos de ejemplo (`interventores.datos-demo=true`) si la base está vacía:

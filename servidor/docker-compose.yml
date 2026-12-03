@@ -1,12 +1,13 @@
 # Servicios para desarrollo: PostgreSQL y un broker Kafka en modo KRaft (sin ZooKeeper).
-# Arrancar con:  docker compose up -d
+# Arrancar con:  POSTGRES_PASSWORD=<clave local> docker compose up -d
 services:
   postgres:
     image: postgres:17
     environment:
       POSTGRES_DB: elecciones
       POSTGRES_USER: elecciones
-      POSTGRES_PASSWORD: elecciones
+      # Sin clave fija en el repositorio: se toma del entorno (o de un .env local no versionado).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
     ports:
       - "5432:5432"
     volumes:
