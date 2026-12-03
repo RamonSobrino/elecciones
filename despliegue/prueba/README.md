@@ -71,10 +71,10 @@ Recomendaciones:
 - Compila el APK con `URL_PUBLICA=https://interventores.ramon-lab-ai.com,http://192.168.1.129:8099`: desde fuera usa el
   túnel y en la red local cae a la IP si el túnel no responde (o al revés, cambia el orden si prefieres la red local primero).
 - Descarga el APK en `https://interventores.ramon-lab-ai.com/descargas/interventores-prueba.apk`.
-- CORS: el servidor lee `CORS_ORIGENES` (compose: `https://localhost,http://localhost,capacitor://localhost`). Son los
-  orígenes del WebView del APK (`https://localhost`, o `http://localhost` con `CAP_DEV`), que no cambian según la URL del
-  servidor que se use, así que no hay que tocar nada al añadir el hostname público. El navegador usa el mismo origen que
-  la API y no necesita CORS. Ni los nginx ni el servidor dependen de la IP o del nombre de host de la red local.
+- CORS: añade en `.env` `CORS_ORIGENES_EXTRA=https://interventores.ramon-lab-ai.com,https://coordinacion.ramon-lab-ai.com`.
+  Aunque la web y el panel llaman a su propio dominio, detrás del túnel nginx recibe la petición por http y Spring ve el
+  origen `https://...` como otro distinto ("Invalid CORS request", 403). Los orígenes del WebView del APK
+  (`https://localhost`, `http://localhost`, `capacitor://localhost`) ya están siempre permitidos.
 
 El servidor tarda unos 40-60 s en estar listo (crea 1.443 interventores; el `healthcheck` lo espera).
 
