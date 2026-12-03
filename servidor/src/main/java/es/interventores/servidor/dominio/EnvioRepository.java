@@ -1,6 +1,8 @@
 package es.interventores.servidor.dominio;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -23,4 +25,32 @@ public interface EnvioRepository extends JpaRepository<Envio, Long> {
     /** Identificador del último envío guardado (0 si no hay): es la versión del panel de coordinación. */
     @Query("select coalesce(max(e.id), 0L) from Envio e")
     long maxId();
+
+    /** Envíos vigentes sin entidades ni colecciones (una consulta). Los votos van en {@link #votosVigentes()}. */
+    @Query("""
+            select new es.interventores.servidor.dominio.EnvioVigente(e.id, e.mesa.id, e.tipo, e.version, e.votantes,
+                e.votosBlancos, e.votosNulos, e.recibidoEn)
+            from Envio e
+            where e.version = (select max(e2.version) from Envio e2 where e2.mesa = e.mesa and e2.tipo = e.tipo)
+            """)
+    List<EnvioVigente> vigentesSinVotos();
+
+    /** Votos por candidatura de los envíos vigentes: filas (id del envío, siglas, votos), en una sola consulta. */
+    @Query("""
+            select e.id, key(v), value(v) from Envio e join e.votosCandidaturas v
+            where e.version = (select max(e2.version) from Envio e2 where e2.mesa = e.mesa and e2.tipo = e.tipo)
+            """)
+    List<Object[]> votosVigentes();
+
+    /** Los envíos vigentes con sus votos, en dos consultas de conjunto (en vez de una por envío). */
+    default List<EnvioVigente> vigentesCompletos() {
+        List<EnvioVigente> lista = vigentesSinVotos();
+        Map<Long, EnvioVigente> porId = new HashMap<>();
+        for (EnvioVigente e : lista) porId.put(e.id(), e);
+        for (Object[] fila : votosVigentes()) {
+            EnvioVigente e = porId.get((Long) fila[0]);
+            if (e != null) e.votos().put((String) fila[1], (Integer) fila[2]);
+        }
+        return lista;
+    }
 }

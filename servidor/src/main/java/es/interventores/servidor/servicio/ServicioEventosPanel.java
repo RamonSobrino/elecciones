@@ -1,6 +1,5 @@
 package es.interventores.servidor.servicio;
 
-import es.interventores.servidor.dominio.EnvioRepository;
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -11,9 +10,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
- * Avisos en directo al panel (Server-Sent Events). Cada segundo mira el último envío guardado
- * ({@code max(envio.id)}) y, si cambió, envía la nueva versión a todos los clientes conectados.
- * Mirar la base de datos (y no un evento en memoria) hace que funcione igual con varias instancias.
+ * Avisos en directo al panel (Server-Sent Events). Cada segundo mira la versión del último panel
+ * calculado (el cálculo en segundo plano lo hace {@link ServicioPanel}) y, si cambió, envía la nueva versión a todos
+ * los clientes conectados: así nadie pide un panel más viejo que la versión anunciada. Mirar la base de datos (y no
+ * un evento en memoria) hace que funcione igual con varias instancias.
  */
 @Service
 public class ServicioEventosPanel {
@@ -21,13 +21,13 @@ public class ServicioEventosPanel {
     static final long TIMEOUT_MS = 60 * 60 * 1000L;
     static final long PING_CADA_MS = 20_000L;
 
-    private final EnvioRepository envios;
+    private final ServicioPanel panel;
     private final List<SseEmitter> emisores = new CopyOnWriteArrayList<>();
     private long ultimaVersion = -1;
     private long ultimoEnvio = System.currentTimeMillis();
 
-    public ServicioEventosPanel(EnvioRepository envios) {
-        this.envios = envios;
+    public ServicioEventosPanel(ServicioPanel panel) {
+        this.panel = panel;
     }
 
     /** Abre un flujo nuevo: envía enseguida la versión actual. */
@@ -37,7 +37,7 @@ public class ServicioEventosPanel {
         emisor.onTimeout(() -> emisores.remove(emisor));
         emisor.onError(e -> emisores.remove(emisor));
         emisores.add(emisor);
-        enviar(emisor, SseEmitter.event().name("version").data("{\"version\":" + envios.maxId() + "}"));
+        enviar(emisor, SseEmitter.event().name("version").data("{\"version\":" + panel.versionCalculada() + "}"));
         return emisor;
     }
 
@@ -49,7 +49,7 @@ public class ServicioEventosPanel {
     public void vigilar() {
         if (emisores.isEmpty()) return;
         try {
-            long version = envios.maxId();
+            long version = panel.versionCalculada();
             long ahora = System.currentTimeMillis();
             boolean cambio;
             synchronized (this) {

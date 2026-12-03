@@ -4,14 +4,25 @@ import es.interventores.servidor.dominio.*;
 import java.text.Collator;
 import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.LongSupplier;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Panel de coordinación: totales por Asturias, circunscripción, concejo y mesa, con el reparto D'Hondt en caliente.
- * El resultado es un árbol de mapas (el JSON del contrato de {@code docs/dashboard.md}). Se guarda en memoria
- * el último panel calculado, por versión (= id del último envío guardado).
+ * El resultado es un árbol de mapas (el JSON del contrato de {@code docs/dashboard.md}). Se calcula en segundo plano
+ * (como mucho cada {@code interventores.panel.intervalo-ms}, y solo si hay envíos nuevos) y las peticiones reciben el
+ * último calculado, con su versión (= id del último envío guardado).
  */
 @Service
 public class ServicioPanel {
@@ -24,17 +35,51 @@ public class ServicioPanel {
     /** Barrera de los concejos: 5 % de los votos válidos (LOREG art. 180). */
     public static final double BARRERA_CONCEJALES = 5.0;
 
-    private record Calculado(long version, Map<String, Object> panel) {}
+    private static final Logger log = LoggerFactory.getLogger(ServicioPanel.class);
+
+    /** Panel calculado: su versión (= id del último envío guardado al empezar) y el instante en que terminó. */
+    private record Calculado(long version, Map<String, Object> panel, long instante) {}
 
     private final AtomicReference<Calculado> cache = new AtomicReference<>();
+    private final long intervaloMs;
+    private final LongSupplier reloj;
+    private ScheduledExecutorService planificador;
 
+    @Autowired
     public ServicioPanel(EnvioRepository envios, MesaRepository mesas, CandidaturaRepository candidaturas,
-                         CircunscripcionRepository circunscripciones, ConcejoRepository concejosRepo) {
+                         CircunscripcionRepository circunscripciones, ConcejoRepository concejosRepo,
+                         @Value("${interventores.panel.intervalo-ms:2000}") long intervaloMs) {
+        this(envios, mesas, candidaturas, circunscripciones, concejosRepo, intervaloMs, System::currentTimeMillis);
+    }
+
+    ServicioPanel(EnvioRepository envios, MesaRepository mesas, CandidaturaRepository candidaturas,
+                  CircunscripcionRepository circunscripciones, ConcejoRepository concejosRepo,
+                  long intervaloMs, LongSupplier reloj) {
         this.envios = envios;
         this.mesas = mesas;
         this.candidaturas = candidaturas;
         this.circunscripciones = circunscripciones;
         this.concejosRepo = concejosRepo;
+        this.intervaloMs = intervaloMs;
+        this.reloj = reloj;
+    }
+
+    /** Arranca el cálculo en segundo plano (hilo propio, para no bloquear los avisos ni los reintentos de Kafka). */
+    @PostConstruct
+    void iniciar() {
+        if (intervaloMs <= 0) return;
+        long tick = Math.min(500, intervaloMs);
+        planificador = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "panel-calculo");
+            t.setDaemon(true);
+            return t;
+        });
+        planificador.scheduleWithFixedDelay(this::refrescar, tick, tick, TimeUnit.MILLISECONDS);
+    }
+
+    @PreDestroy
+    void parar() {
+        if (planificador != null) planificador.shutdownNow();
     }
 
     /** Versión actual: el id del último envío guardado (0 si no hay ninguno). */
@@ -42,18 +87,47 @@ public class ServicioPanel {
         return envios.maxId();
     }
 
-    /** Panel de la versión actual; si no ha cambiado desde el último cálculo, devuelve el guardado. */
+    /**
+     * Último panel calculado, sin esperar a que se actualice. Solo la primera vez (si no hay ninguno) se calcula
+     * en la propia petición. Con {@code interventores.panel.intervalo-ms=0} se calcula al pedirlo si hay envíos nuevos.
+     */
     public Map<String, Object> panel() {
-        long version = version();
+        return actual().panel();
+    }
+
+    /** Versión del último panel calculado: es la que se anuncia a los clientes (nunca una más nueva). */
+    public long versionCalculada() {
+        return actual().version();
+    }
+
+    private Calculado actual() {
         Calculado c = cache.get();
-        if (c != null && c.version() == version) return c.panel();
-        synchronized (this) {
-            c = cache.get();
-            if (c != null && c.version() == version) return c.panel();
-            Map<String, Object> nuevo = calcular(version);
-            cache.set(new Calculado(version, nuevo));
-            return nuevo;
+        if (intervaloMs <= 0) {
+            long v = version();
+            return c != null && c.version() == v ? c : calcularYGuardar(v);
         }
+        return c != null ? c : calcularYGuardar(version());
+    }
+
+    /** Tarea de fondo: recalcula si ha pasado el intervalo desde el último cálculo y hay envíos nuevos. */
+    void refrescar() {
+        try {
+            Calculado c = cache.get();
+            if (c == null || reloj.getAsLong() - c.instante() < intervaloMs) return;
+            long v = version();
+            if (v != c.version()) calcularYGuardar(v);
+        } catch (RuntimeException e) {
+            log.warn("No se pudo recalcular el panel: {}", e.toString());
+        }
+    }
+
+    private synchronized Calculado calcularYGuardar(long version) {
+        Calculado c = cache.get();
+        if (c != null && c.version() == version) return c;
+        Map<String, Object> panel = calcular(version);
+        Calculado nuevo = new Calculado(version, panel, reloj.getAsLong());
+        cache.set(nuevo);
+        return nuevo;
     }
 
     /** Totales de un ámbito (el "Bloque" del contrato). */
@@ -66,7 +140,7 @@ public class ServicioPanel {
         final long[] votantesP = new long[4];
         final Map<String, Long> votos = new LinkedHashMap<>();
 
-        void sumar(Mesa m, Envio[] p, Envio esc, Envio escMunicipal) {
+        void sumar(Mesa m, EnvioVigente[] p, EnvioVigente esc, EnvioVigente escMunicipal) {
             mesas++;
             if (escMunicipal != null) {
                 mesasEscrutadasMunicipal++;
@@ -74,15 +148,15 @@ public class ServicioPanel {
             }
             censo += m.getCenso();
             for (int i = 0; i < p.length; i++) {
-                if (p[i] != null) { mesasP[i]++; censoP[i] += m.getCenso(); votantesP[i] += p[i].getVotantes(); }
+                if (p[i] != null) { mesasP[i]++; censoP[i] += m.getCenso(); votantesP[i] += p[i].votantes(); }
             }
             if (esc != null) {
                 mesasEscrutadas++;
                 censoEscrutado += m.getCenso();
-                votantes += esc.getVotantes();
-                blancos += nz(esc.getVotosBlancos());
-                nulos += nz(esc.getVotosNulos());
-                esc.getVotosCandidaturas().forEach((s, v) -> votos.merge(s, (long) v, Long::sum));
+                votantes += esc.votantes();
+                blancos += nz(esc.votosBlancos());
+                nulos += nz(esc.votosNulos());
+                esc.votos().forEach((s, v) -> votos.merge(s, (long) v, Long::sum));
             }
         }
 
@@ -122,8 +196,8 @@ public class ServicioPanel {
         return n == null ? 0 : n;
     }
 
-    private static Integer votantes(Envio e) {
-        return e == null ? null : e.getVotantes();
+    private static Integer votantes(EnvioVigente e) {
+        return e == null ? null : e.votantes();
     }
 
     private static Acumulador nuevo(List<String> siglas) {
@@ -142,9 +216,9 @@ public class ServicioPanel {
             municipalesDeConcejo.computeIfAbsent(c.getConcejo().getNombre(), k -> new ArrayList<>()).add(c);
         }
 
-        Map<Long, Map<TipoEnvio, Envio>> porMesa = new HashMap<>();
-        for (Envio e : envios.vigentes()) {
-            porMesa.computeIfAbsent(e.getMesa().getId(), k -> new EnumMap<>(TipoEnvio.class)).put(e.getTipo(), e);
+        Map<Long, Map<TipoEnvio, EnvioVigente>> porMesa = new HashMap<>();
+        for (EnvioVigente e : envios.vigentesCompletos()) {
+            porMesa.computeIfAbsent(e.mesaId(), k -> new EnumMap<>(TipoEnvio.class)).put(e.tipo(), e);
         }
         Map<Long, List<Mesa>> mesasDeCirc = new HashMap<>();
         for (Mesa m : mesas.todasConCircunscripcion()) {
@@ -177,17 +251,17 @@ public class ServicioPanel {
                 List<Map<String, Object>> listaMesas = new ArrayList<>();
                 entrada.getValue().sort(Comparator.comparing(Mesa::getCodigo));
                 for (Mesa m : entrada.getValue()) {
-                    Map<TipoEnvio, Envio> d = porMesa.getOrDefault(m.getId(), Map.of());
-                    Envio[] p = new Envio[TipoEnvio.PARTICIPACIONES.size()];
+                    Map<TipoEnvio, EnvioVigente> d = porMesa.getOrDefault(m.getId(), Map.of());
+                    EnvioVigente[] p = new EnvioVigente[TipoEnvio.PARTICIPACIONES.size()];
                     for (int i = 0; i < p.length; i++) p[i] = d.get(TipoEnvio.PARTICIPACIONES.get(i));
-                    Envio esc = d.get(TipoEnvio.ESCRUTINIO);
-                    Envio escM = d.get(TipoEnvio.ESCRUTINIO_MUNICIPAL);
+                    EnvioVigente esc = d.get(TipoEnvio.ESCRUTINIO);
+                    EnvioVigente escM = d.get(TipoEnvio.ESCRUTINIO_MUNICIPAL);
                     totalConcejo.sumar(m, p, esc, escM);
                     if (escM != null) {
-                        municipal.votantes += escM.getVotantes();
-                        municipal.blancos += nz(escM.getVotosBlancos());
-                        municipal.nulos += nz(escM.getVotosNulos());
-                        escM.getVotosCandidaturas().forEach((s, v) -> municipal.votos.merge(s, (long) v, Long::sum));
+                        municipal.votantes += escM.votantes();
+                        municipal.blancos += nz(escM.votosBlancos());
+                        municipal.nulos += nz(escM.votosNulos());
+                        escM.votos().forEach((s, v) -> municipal.votos.merge(s, (long) v, Long::sum));
                     }
                     Map<String, Object> mm = new LinkedHashMap<>();
                     mm.put("codigo", m.getCodigo());
@@ -291,16 +365,16 @@ public class ServicioPanel {
         return r;
     }
 
-    private static Map<String, Object> escrutinio(Envio e, List<String> siglas) {
+    private static Map<String, Object> escrutinio(EnvioVigente e, List<String> siglas) {
         Map<String, Object> r = new LinkedHashMap<>();
-        r.put("votantes", e.getVotantes());
-        r.put("blancos", nz(e.getVotosBlancos()));
-        r.put("nulos", nz(e.getVotosNulos()));
+        r.put("votantes", e.votantes());
+        r.put("blancos", nz(e.votosBlancos()));
+        r.put("nulos", nz(e.votosNulos()));
         Map<String, Integer> votos = new LinkedHashMap<>();
-        siglas.forEach(s -> votos.put(s, e.getVotosCandidaturas().getOrDefault(s, 0)));
+        siglas.forEach(s -> votos.put(s, e.votos().getOrDefault(s, 0)));
         r.put("votos", votos);
-        r.put("version", e.getVersion());
-        r.put("recibidoEn", e.getRecibidoEn());
+        r.put("version", e.version());
+        r.put("recibidoEn", e.recibidoEn());
         return r;
     }
 }

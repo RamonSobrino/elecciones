@@ -6,7 +6,6 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,11 +14,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class ServicioEnvios {
     private final EnvioRepository envios;
     private final MesaRepository mesas;
-    private final CandidaturaRepository candidaturas;
+    private final CacheCandidaturas candidaturas;
     private final ValidadorEnvio validador;
     private final InterventorRepository interventores;
 
-    public ServicioEnvios(EnvioRepository envios, MesaRepository mesas, CandidaturaRepository candidaturas,
+    public ServicioEnvios(EnvioRepository envios, MesaRepository mesas, CacheCandidaturas candidaturas,
                           ValidadorEnvio validador, InterventorRepository interventores) {
         this.interventores = interventores;
         this.envios = envios;
@@ -50,18 +49,17 @@ public class ServicioEnvios {
      */
     @Transactional(readOnly = true)
     public void comprobar(EnvioEntrada datos, Interventor yoDesconectado) {
-        Interventor yo = interventores.findById(yoDesconectado.getId()).orElseThrow();
         Mesa mesa = mesas.findByCodigo(datos.mesa()).orElseThrow(() -> mesaInexistente(datos));
-        comprobar(datos, yo, mesa);
+        comprobar(datos, yoDesconectado, mesa);
     }
 
     /** Valida y guarda como versión nueva. Lanza DataIntegrityViolation si choca con otro envío simultáneo. */
     @Transactional
     public Resultado guardar(EnvioEntrada datos, Interventor yoDesconectado) {
-        // Se vuelve a cargar dentro de la transacción para poder leer sus mesas (carga perezosa).
-        Interventor yo = interventores.findById(yoDesconectado.getId()).orElseThrow();
         Mesa mesa = mesas.findByCodigoParaActualizar(datos.mesa()).orElseThrow(() -> mesaInexistente(datos));
-        comprobar(datos, yo, mesa);
+        comprobar(datos, yoDesconectado, mesa);
+        // Basta una referencia (sin consulta): el interventor ya lo cargó quien nos llama.
+        Interventor yo = interventores.getReferenceById(yoDesconectado.getId());
 
         int version = envios.ultimaVersion(mesa, datos.tipo()) + 1;
         Envio envio = new Envio(datos.uuidCliente(), mesa, yo, datos.tipo(), version, datos.votantes(),
@@ -75,21 +73,20 @@ public class ServicioEnvios {
     }
 
     private void comprobar(EnvioEntrada datos, Interventor yo, Mesa mesa) {
-        boolean asignada = yo.getMesas().stream().anyMatch(m -> m.getId().equals(mesa.getId()));
-        if (!asignada && !yo.isCoordinacion()) {
+        // La asignación se consulta con un exists (sin cargar la colección de mesas del interventor).
+        if (!yo.isCoordinacion() && !interventores.tieneAsignada(yo.getId(), mesa.getId())) {
             throw new ErrorDeDatos(HttpStatus.FORBIDDEN, "No tienes asignada la mesa " + datos.mesa() + ".");
         }
 
         Set<String> siglas;
         if (datos.tipo() == TipoEnvio.ESCRUTINIO_MUNICIPAL) {
-            siglas = candidaturas.municipalesDe(mesa.getConcejo()).stream().map(Candidatura::getSiglas)
-                    .collect(Collectors.toSet());
+            siglas = candidaturas.municipalesDe(mesa.getConcejo());
             if (siglas.isEmpty()) {
                 throw new ErrorDeDatos(HttpStatus.UNPROCESSABLE_CONTENT,
                         "El concejo " + mesa.getConcejo() + " no tiene candidaturas municipales registradas.");
             }
         } else {
-            siglas = candidaturas.autonomicas().stream().map(Candidatura::getSiglas).collect(Collectors.toSet());
+            siglas = candidaturas.autonomicas();
         }
         List<String> errores = validador.validar(datos, mesa.getCenso(), siglas);
         if (!errores.isEmpty()) throw new ErrorDeDatos(HttpStatus.UNPROCESSABLE_CONTENT, errores);

@@ -56,6 +56,9 @@ services:
       JWT_SECRETO: ${JWT_SECRETO:?Define JWT_SECRETO en .env (32 caracteres o más)}
       KAFKA_BOOTSTRAP: kafka:9092
       KAFKA_REPLICAS: "1"
+      # Hilos consumidores de envios.entrada (instancias x concurrencia <= 6 particiones) y conexiones a la base.
+      KAFKA_CONCURRENCIA: ${KAFKA_CONCURRENCIA:-6}
+      DB_POOL: ${DB_POOL:-20}
       DATOS_PRUEBA: "true"
       CLAVE_PRUEBA: ${CLAVE_PRUEBA:?Define CLAVE_PRUEBA en .env (8 caracteres o más)}
       CLAVE_COORDINACION: ${CLAVE_COORDINACION:?Define CLAVE_COORDINACION en .env (8 caracteres o más)}

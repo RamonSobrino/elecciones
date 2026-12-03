@@ -1,5 +1,6 @@
 package es.interventores.servidor.demo;
 
+import es.interventores.servidor.servicio.CacheCandidaturas;
 import es.interventores.servidor.dominio.*;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -59,13 +60,14 @@ public class DatosPrueba implements ApplicationRunner {
     private final InterventorRepository interventores;
     private final PasswordEncoder encoder;
     private final TransactionTemplate tx;
+    private final CacheCandidaturas cacheCandidaturas;
 
     public DatosPrueba(@Value("${interventores.datos-prueba:false}") boolean activo,
                        @Value("${interventores.clave-prueba:}") String clavePrueba,
                        @Value("${interventores.clave-coordinacion:}") String claveCoordinacion,
                        CircunscripcionRepository circunscripciones, MesaRepository mesas,
                        ConcejoRepository concejosRepo, CandidaturaRepository candidaturas, InterventorRepository interventores,
-                       PasswordEncoder encoder, TransactionTemplate tx) {
+                       PasswordEncoder encoder, TransactionTemplate tx, CacheCandidaturas cacheCandidaturas) {
         this.activo = activo;
         this.clavePrueba = clavePrueba;
         this.claveCoordinacion = claveCoordinacion;
@@ -76,6 +78,7 @@ public class DatosPrueba implements ApplicationRunner {
         this.interventores = interventores;
         this.encoder = encoder;
         this.tx = tx;
+        this.cacheCandidaturas = cacheCandidaturas;
     }
 
     record FilaConcejo(String ine, String nombre, String circunscripcion, int censo, int concejales) {}
@@ -149,6 +152,7 @@ public class DatosPrueba implements ApplicationRunner {
             log.info("Datos de prueba creados: {} mesas, {} interventores y {} circunscripciones",
                     guardadas.size(), lista.size() - 1, circ.size());
         });
+        cacheCandidaturas.invalidar();
     }
 
     /**
