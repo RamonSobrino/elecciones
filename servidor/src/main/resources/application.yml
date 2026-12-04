@@ -3,9 +3,11 @@ spring:
   application.name: interventores-servidor
   servlet:
     multipart:
-      # Fotos de las actas de escrutinio (POST /actas): hasta 8 MB cada una.
-      max-file-size: 8MB
-      max-request-size: 9MB
+      # Fotos de las actas de escrutinio (POST /actas). El límite real (8 MB, interventores.actas.max-bytes)
+      # lo comprueba el servicio y responde 413 con mensaje. Estos topes van por encima del de nginx (10 MB):
+      # si Tomcat corta la petición antes de leerla, cierra la conexión y el móvil no recibe respuesta.
+      max-file-size: 11MB
+      max-request-size: 12MB
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/elecciones}
     username: ${DATABASE_USER:elecciones}
@@ -48,3 +50,8 @@ interventores:
 
 # Configuración de Kafka, en su propio fichero.
 spring.config.import: classpath:kafka.yml
+
+server:
+  tomcat:
+    # Que Tomcat lea el cuerpo entero de una foto rechazada y pueda responder 413 sin cortar la conexión.
+    max-swallow-size: 12MB

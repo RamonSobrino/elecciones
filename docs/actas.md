@@ -31,7 +31,7 @@ clave temporal sin cambiar el token no sirve (403, como el resto).
 | 403 | Sin permiso sobre la mesa |
 | 404 | La mesa no existe |
 | 409 | Ese `uuidCliente` ya se usó para otra mesa, tipo o usuario |
-| 413 | Foto de más de 8 MB (`interventores.actas.max-bytes`) o petición por encima de `max-request-size` |
+| 413 | Foto de más de 8 MB (`interventores.actas.max-bytes`, mensaje del servidor) o petición de más de 10 MB (la corta nginx con `client_max_body_size`) |
 | 415 | No es JPEG, PNG ni WEBP (por los bytes) |
 | 422 | Tipo no válido, foto vacía, o ya hay 6 fotos de ese usuario para esa mesa y tipo |
 
@@ -69,4 +69,4 @@ Ambos contadores salen de consultas de conjunto (`group by mesa, tipo`); el pane
 |---|---|---|
 | `interventores.actas.directorio` | `ACTAS_DIR` | `./datos/actas` |
 | `interventores.actas.max-bytes` | `ACTAS_MAX_BYTES` | 8388608 |
-| `spring.servlet.multipart.max-file-size` / `max-request-size` | | 8MB / 9MB |
+| `spring.servlet.multipart.max-file-size` / `max-request-size` | | 11MB / 12MB (por encima de nginx, para que Tomcat no corte la conexión; también `server.tomcat.max-swallow-size: 12MB`) |
