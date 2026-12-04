@@ -61,7 +61,7 @@ describe('Datos fijados por coordinación', () => {
     f.detectChanges();
     const el: HTMLElement = f.nativeElement;
     expect(el.textContent).toContain(AVISO_COORDINACION);
-    expect(el.querySelectorAll('input, textarea').length).toBe(0);
+    expect(el.querySelectorAll('input:not([type=file]), textarea').length).toBe(0);
     expect(el.textContent).toContain('30');
     expect(el.textContent).toContain('50');
     expect(el.textContent).not.toContain('Revisar y enviar');

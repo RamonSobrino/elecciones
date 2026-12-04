@@ -10,7 +10,8 @@ RUN mvn -q -B -DskipTests package && cp target/*.jar /app/servidor.jar
 FROM eclipse-temurin:21-jre
 # wget para el healthcheck de compose (la imagen JRE no trae curl).
 RUN apt-get update && apt-get install -y --no-install-recommends wget && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --uid 10001 --no-create-home servidor
+    && useradd --system --uid 10001 --no-create-home servidor \
+    && mkdir -p /datos/actas && chown servidor /datos/actas
 WORKDIR /app
 COPY --from=compilacion /app/servidor.jar servidor.jar
 USER servidor

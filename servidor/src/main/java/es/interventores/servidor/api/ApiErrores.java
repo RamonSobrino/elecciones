@@ -35,6 +35,13 @@ public class ApiErrores {
                 .body(new Dtos.Errores(List.of("El cuerpo de la petición no es un JSON válido o tiene valores incorrectos.")));
     }
 
+    /** Foto (o petición multipart) por encima de spring.servlet.multipart.max-file-size / max-request-size. */
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ResponseEntity<Dtos.Errores> demasiadoGrande(org.springframework.web.multipart.MaxUploadSizeExceededException e) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(new Dtos.Errores(List.of("La foto es demasiado grande (máximo 8 MB).")));
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<Dtos.Errores> estado(ResponseStatusException e) {
         HttpStatusCode codigo = e.getStatusCode();

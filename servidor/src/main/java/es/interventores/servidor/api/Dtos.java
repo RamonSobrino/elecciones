@@ -23,7 +23,8 @@ public final class Dtos {
 
     public record MesaSalida(String codigo, String concejo, String circunscripcion, String colegio, int censo,
                             String localidad, String direccion, List<CandidaturaSalida> candidaturasMunicipales,
-                            List<String> bloqueados, Map<String, DatoCoordinacion> datosCoordinacion) {}
+                            List<String> bloqueados, Map<String, DatoCoordinacion> datosCoordinacion,
+                            Map<String, Integer> actas) {}
 
     /** Valores que puso coordinación para un tipo de una mesa (la app los muestra en solo lectura). */
     public record DatoCoordinacion(int votantes, Integer votosBlancos, Integer votosNulos,
@@ -102,6 +103,15 @@ public final class Dtos {
     /** Respuesta de GET /envios/{uuid}/estado. */
     public record EstadoSalida(UUID uuidCliente, String estado, String motivo, Integer version,
                                OffsetDateTime actualizadoEn) {}
+
+    /** Respuesta de POST /actas (201, o 200 si el uuidCliente ya estaba guardado). */
+    public record ActaSalida(Long id, UUID uuidCliente, String mesa, TipoEnvio tipo, int bytes,
+                             OffsetDateTime recibidaEn) {}
+
+    /** Fila de GET /coordinacion/actas. */
+    public record ActaListada(Long id, String mesa, TipoEnvio tipo, String usuario, String nombre, Perfil perfil,
+                              int bytes, String contentType, OffsetDateTime creadaEnMovil,
+                              OffsetDateTime recibidaEn) {}
 
     public record Errores(List<String> errores) {}
 }

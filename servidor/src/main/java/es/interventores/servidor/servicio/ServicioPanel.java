@@ -31,6 +31,7 @@ public class ServicioPanel {
     private final CandidaturaRepository candidaturas;
     private final CircunscripcionRepository circunscripciones;
     private final ConcejoRepository concejosRepo;
+    private final ActaFotoRepository actas;
 
     /** Barrera de los concejos: 5 % de los votos válidos (LOREG art. 180). */
     public static final double BARRERA_CONCEJALES = 5.0;
@@ -48,18 +49,20 @@ public class ServicioPanel {
     @Autowired
     public ServicioPanel(EnvioRepository envios, MesaRepository mesas, CandidaturaRepository candidaturas,
                          CircunscripcionRepository circunscripciones, ConcejoRepository concejosRepo,
+                         ActaFotoRepository actas,
                          @Value("${interventores.panel.intervalo-ms:2000}") long intervaloMs) {
-        this(envios, mesas, candidaturas, circunscripciones, concejosRepo, intervaloMs, System::currentTimeMillis);
+        this(envios, mesas, candidaturas, circunscripciones, concejosRepo, actas, intervaloMs, System::currentTimeMillis);
     }
 
     ServicioPanel(EnvioRepository envios, MesaRepository mesas, CandidaturaRepository candidaturas,
                   CircunscripcionRepository circunscripciones, ConcejoRepository concejosRepo,
-                  long intervaloMs, LongSupplier reloj) {
+                  ActaFotoRepository actas, long intervaloMs, LongSupplier reloj) {
         this.envios = envios;
         this.mesas = mesas;
         this.candidaturas = candidaturas;
         this.circunscripciones = circunscripciones;
         this.concejosRepo = concejosRepo;
+        this.actas = actas;
         this.intervaloMs = intervaloMs;
         this.reloj = reloj;
     }
@@ -82,9 +85,12 @@ public class ServicioPanel {
         if (planificador != null) planificador.shutdownNow();
     }
 
-    /** Versión actual: el id del último envío guardado (0 si no hay ninguno). */
+    /**
+     * Versión actual: id del último envío guardado + id de la última foto de acta (0 si no hay). Ambos solo crecen,
+     * así que la suma cambia con cada envío y con cada foto nuevas.
+     */
     public long version() {
-        return envios.maxId();
+        return envios.maxId() + actas.maxId();
     }
 
     /**
@@ -220,6 +226,11 @@ public class ServicioPanel {
         for (EnvioVigente e : envios.vigentesCompletos()) {
             porMesa.computeIfAbsent(e.mesaId(), k -> new EnumMap<>(TipoEnvio.class)).put(e.tipo(), e);
         }
+        // Fotos de actas por mesa y tipo: una consulta de conjunto (group by mesa, tipo).
+        Map<Long, Map<TipoEnvio, Long>> fotosPorMesa = new HashMap<>();
+        for (Object[] f : actas.contarPorMesaYTipo()) {
+            fotosPorMesa.computeIfAbsent((Long) f[0], k -> new EnumMap<>(TipoEnvio.class)).put((TipoEnvio) f[1], (Long) f[2]);
+        }
         Map<Long, List<Mesa>> mesasDeCirc = new HashMap<>();
         for (Mesa m : mesas.todasConCircunscripcion()) {
             mesasDeCirc.computeIfAbsent(m.getCircunscripcion().getId(), k -> new ArrayList<>()).add(m);
@@ -281,6 +292,11 @@ public class ServicioPanel {
                         if (v != null && v.porCoordinacion()) fijados.add(t.name());
                     }
                     mm.put("fijadosPorCoordinacion", fijados);
+                    Map<TipoEnvio, Long> fotos = fotosPorMesa.getOrDefault(m.getId(), Map.of());
+                    Map<String, Object> contadorActas = new LinkedHashMap<>();
+                    contadorActas.put(TipoEnvio.ESCRUTINIO.name(), fotos.getOrDefault(TipoEnvio.ESCRUTINIO, 0L));
+                    contadorActas.put(TipoEnvio.ESCRUTINIO_MUNICIPAL.name(), fotos.getOrDefault(TipoEnvio.ESCRUTINIO_MUNICIPAL, 0L));
+                    mm.put("actas", contadorActas);
                     listaMesas.add(mm);
                 }
                 totalCirc.sumar(totalConcejo);

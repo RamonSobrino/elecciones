@@ -46,6 +46,8 @@ export interface Mesa {
   censo: number;
   /** Candidaturas del escrutinio municipal del concejo de la mesa (puede faltar). */
   candidaturasMunicipales?: Candidatura[];
+  /** Fotos de acta que este usuario ya subió al servidor, por tipo (puede faltar = ninguna). */
+  actas?: Record<string, number>;
   /** Tipos cuyo dato fijó coordinación: el interventor ya no puede cambiarlos (puede faltar = ninguno). */
   bloqueados?: string[];
   /** Valores que puso coordinación, por tipo (para mostrarlos en solo lectura). */

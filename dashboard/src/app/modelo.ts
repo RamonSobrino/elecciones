@@ -66,6 +66,8 @@ export interface Mesa {
   escrutinioMunicipal?: Escrutinio | null;
   /** Tipos de dato (TipoPendiente) introducidos por coordinación y bloqueados para el interventor. */
   fijadosPorCoordinacion?: string[];
+  /** Fotos de actas subidas, por tipo (ESCRUTINIO, ESCRUTINIO_MUNICIPAL). Puede faltar en servidores antiguos. */
+  actas?: Record<string, number> | null;
 }
 
 /** En el concejo, `mesas` es el array de mesas (su número es `mesas.length`). */

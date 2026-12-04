@@ -8,5 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface ConcejoRepository extends JpaRepository<Concejo, Long> {
     Optional<Concejo> findByIne(String ine);
 
+    Optional<Concejo> findByNombre(String nombre);
+
     List<Concejo> findByIneIn(Collection<String> ines);
 }

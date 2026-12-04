@@ -1,6 +1,13 @@
 # Configuración de producción: PostgreSQL. Los valores vienen de variables de entorno.
 spring:
   application.name: interventores-servidor
+  servlet:
+    multipart:
+      # Fotos de las actas de escrutinio (POST /actas). El límite real (8 MB, interventores.actas.max-bytes)
+      # lo comprueba el servicio y responde 413 con mensaje. Estos topes van por encima del de nginx (10 MB):
+      # si Tomcat corta la petición antes de leerla, cierra la conexión y el móvil no recibe respuesta.
+      max-file-size: 11MB
+      max-request-size: 12MB
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/elecciones}
     username: ${DATABASE_USER:elecciones}
@@ -32,6 +39,10 @@ interventores:
   datos-prueba: ${DATOS_PRUEBA:false}
   clave-prueba: ${CLAVE_PRUEBA:}
   clave-coordinacion: ${CLAVE_COORDINACION:}
+  actas:
+    # Almacén de las fotos de actas (en el entorno de prueba, un volumen) y tamaño máximo de cada foto.
+    directorio: ${ACTAS_DIR:./datos/actas}
+    max-bytes: ${ACTAS_MAX_BYTES:8388608}
   panel:
     # El panel de coordinación se calcula en segundo plano como mucho una vez cada tantos ms, y solo si hay
     # envíos nuevos; las peticiones reciben el último calculado. 0 = se calcula al pedirlo si hay cambios.
@@ -39,3 +50,8 @@ interventores:
 
 # Configuración de Kafka, en su propio fichero.
 spring.config.import: classpath:kafka.yml
+
+server:
+  tomcat:
+    # Que Tomcat lea el cuerpo entero de una foto rechazada y pueda responder 413 sin cortar la conexión.
+    max-swallow-size: 12MB

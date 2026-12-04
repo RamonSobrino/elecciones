@@ -5,6 +5,7 @@ import { Sesion } from './nucleo/sesion';
 import { Ayuntamientos } from './pantallas/ayuntamientos';
 import { Arbol } from './pantallas/arbol';
 import { Cabecera } from './pantallas/cabecera';
+import { ActasVisor } from './pantallas/actas';
 import { Edicion } from './pantallas/edicion';
 import { Entrada } from './pantallas/entrada';
 import { Hemiciclo } from './pantallas/hemiciclo';
@@ -17,7 +18,7 @@ type Seccion = 'resultados' | 'mesas' | 'ayuntamientos' | 'pendientes' | 'usuari
 
 @Component({
   selector: 'app-root',
-  imports: [Entrada, Cabecera, Hemiciclo, Tarjetas, Resultados, Arbol, Ayuntamientos, Pendientes, Usuarios, Edicion],
+  imports: [Entrada, Cabecera, Hemiciclo, Tarjetas, Resultados, Arbol, Ayuntamientos, Pendientes, Usuarios, Edicion, ActasVisor],
   template: `
     @if (!sesion.activa()) {
       <app-entrada />
@@ -62,6 +63,7 @@ type Seccion = 'resultados' | 'mesas' | 'ayuntamientos' | 'pendientes' | 'usuari
         }
       </main>
       <app-edicion />
+      <app-actas />
     }
   `,
 })
