@@ -10,7 +10,7 @@ App para que los interventores del partido envíen datos en caliente el día de 
 - Todo cambio va por PR para revisión. Se fusiona con squash: hasta ahora los merges reales son "Merge pull request", así que squash preferido a partir de ahora.
 - No proponer otros stacks (FastAPI descartado; el prototipo FastAPI quedó solo como referencia de reglas, fuera del repo).
 - Nunca escribir claves en el repo: las del entorno de prueba están en `despliegue/prueba/.env` (ignorado por git).
-- No borrar el volumen de PostgreSQL del servidor de prueba sin OK explícito. Tras simular, vaciar solo `envio_voto`, `envio` y `envio_estado`.
+- No borrar el volumen de PostgreSQL del servidor de prueba sin OK explícito. Tras simular, borrar solo los datos de simulación: `envio_voto`, `envio`, `envio_estado`, `acta_foto`, `incidencia_historial`, `incidencia` y `constitucion_mesa`, y los ficheros de `/datos/actas` (decidido por Ramon el 2026-12-09).
 - No tocar `elecciones.ramon-lab-ai.com` (otro proyecto de Ramon).
 
 ## Stack y carpetas

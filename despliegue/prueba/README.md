@@ -139,9 +139,17 @@ prueba no participa):
 - `documentos`: ~10 % de las mesas suben una foto del acta de constitución y ~2 % un «otro documento» con descripción
   (límite de 6 y 10 fotos por mesa, tipo y usuario).
 
-Las fases nuevas dejan filas en `constitucion_mesa`, `incidencia`, `incidencia_historial` y `acta_foto` (y ficheros de
-fotos en el volumen de actas), que el `TRUNCATE` habitual de `envio_voto, envio, envio_estado` no toca. Decidir con
-Ramon si se vacían también antes de una prueba nueva; en ningún caso se borra el volumen de PostgreSQL.
+## Borrar los datos de simulación
+
+Tras simular se borran todos los datos de la simulación (decidido por Ramon el 2026-12-09), sin tocar mesas, usuarios
+ni zonas, y nunca el volumen de PostgreSQL:
+
+```bash
+docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+TRUNCATE incidencia_historial, constitucion_mesa, acta_foto, incidencia, envio_voto, envio, envio_estado;
+SQL
+docker compose exec servidor sh -c 'rm -rf /datos/actas/*'
+```
 
 ## Reiniciar desde cero
 
