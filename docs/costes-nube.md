@@ -1,6 +1,6 @@
 # Costes de ejecutar el sistema en la nube (AWS y Azure)
 
-Estimación a 4 de diciembre de 2026 para sacar el sistema del servidor de casa y darlo a un cliente con dominio propio.
+Estimación a 4 de diciembre de 2026 (recalculada el 9 de diciembre para uso solo en ventanas de días) para sacar el sistema del servidor de casa y darlo a un cliente con dominio propio.
 Precios de lista consultados ese día:
 
 - **AWS:** Price List API oficial, región **eu-south-2 (España, Aragón)**. Todo existe allí, incluido MSK.
@@ -38,66 +38,100 @@ peticiones en 40 s, es decir unas 300 por segundo, y el servidor de casa (4 núc
 **No hace falta potencia. Lo que se paga es alta disponibilidad la noche electoral:** dos máquinas, base con
 réplica, Kafka de tres nodos y copias de seguridad.
 
-## Opciones
+## Cómo se usa: solo unos días al año
 
-- **Mínima.** Lo mismo que hoy en casa, el mismo `docker compose` en **una sola VM** con TLS (Caddy/Let's Encrypt o
-  CDN) y copias diarias. Si la VM cae, se recrea desde la copia en 15 a 30 minutos, y los móviles guardan los envíos
-  en su cola local y los reenvían. Es barata, pero tiene un punto único de fallo la noche electoral.
-- **Recomendada.** **Fuera de campaña**, una VM pequeña (o apagada) para formación y demos. **Un mes antes de las
-  elecciones** se levanta el entorno con alta disponibilidad, se hacen los simulacros y se amplía la semana
-  electoral. Después se apaga y se conservan copias y fotos.
-- **Alta disponibilidad todo el año.** Solo tiene sentido con varias elecciones al año o un SLA contratado. Se da
-  como referencia.
+Ramon fijó el uso el 9-12-2026. **La infraestructura completa solo se enciende unos días alrededor de las
+elecciones**: uno o pocos días antes, el día electoral y uno después. Las pruebas (simulacro general, formación) usan
+otra ventana parecida. **El resto del año no hay nada encendido.** Solo se guardan las copias, las fotos, la zona DNS y
+el dominio.
 
-### Arquitectura recomendada (mes electoral)
+Esto obliga a tener **infraestructura como código** (Terraform, o CloudFormation/Bicep). Con ella el entorno se
+levanta en unos 30 a 45 minutos (MSK y RDS Multi-AZ son lo más lento), se restaura la copia y se apaga borrando todo
+salvo las copias. En la nube se paga por hora: un entorno de 5 días cuesta 5 días, no un mes.
+
+**Ventanas que se presupuestan:**
+
+| Ventana | Días | Qué se hace |
+|---|---|---|
+| Pruebas | 5 (también 3) | Levantar, cargar mesas y usuarios, simulacro completo con `simular.py`, formación, apagar |
+| Elecciones | 5 | Día -3 levantar y verificar, días -2 y -1 pruebas de los interventores, día E, día +1 consultas y exportar |
+
+Las dos ventanas usan la **misma configuración**, para que el simulacro pruebe exactamente lo que se usará.
+
+### Opciones
+
+- **Recomendada: alta disponibilidad.** Dos servidores de aplicación en dos zonas, base de datos gestionada con
+  réplica, Kafka de tres nodos, balanceador con TLS, WAF y soporte 24x7 el mes de las elecciones.
+- **Mínima.** El mismo `docker compose` de hoy en **una sola VM** de 4 vCPU / 16 GB, con TLS (Caddy/Let's Encrypt) y
+  copias. Si la VM cae, se recrea desde la copia en 15 a 30 minutos y los móviles guardan los envíos en su cola local
+  y los reenvían. Es un punto único de fallo la noche electoral.
+
+### Arquitectura recomendada (durante las ventanas)
 
 | Función | AWS | Azure |
 |---|---|---|
 | Entrada HTTPS | ALB + AWS WAF, certificado ACM gratis | Application Gateway Standard_v2, certificado gestionado |
-| API, consumidores, web y panel | 2 x EC2 m7g.large (2 vCPU, 8 GB) en 2 zonas | 2 x VM D2as_v5 (2 vCPU, 8 GB) en 2 zonas |
+| API, consumidores, web y panel | 2 x EC2 m7g.xlarge (4 vCPU, 16 GB) en 2 zonas | 2 x VM D4as_v5 (4 vCPU, 16 GB) en 2 zonas |
 | PostgreSQL | RDS db.m7g.large Multi-AZ, 50 GB gp3 | Flexible Server D2ds_v5 con HA entre zonas, 64 GB |
-| Kafka | Amazon MSK, 3 brokers kafka.t3.small | Event Hubs Standard con endpoint Kafka (1 TU) |
-| Fotos de actas y APK | S3 con versionado | Blob Storage ZRS con soft delete |
-| Copias | Copias automáticas de RDS (PITR 7 días) + AWS Backup de EBS | Copias de PostgreSQL incluidas + Azure Backup de las VM |
+| Kafka | Amazon MSK, 3 brokers kafka.m7g.large | Event Hubs Standard con endpoint Kafka (2 TU) |
+| Fotos de actas y APK | S3 con versionado (siempre) | Blob Storage ZRS con soft delete (siempre) |
+| Copias | Snapshots de RDS y EBS que se conservan al apagar | Volcado de PostgreSQL a Blob al apagar |
 | DNS | Route 53 + health checks | Azure DNS |
 | Monitorización | CloudWatch (logs, métricas, alarmas) | Azure Monitor / Log Analytics |
-| Soporte 24x7 | Business Support+ (29 $/mes) | Standard (100 $/mes); Developer (29 $) solo en horario laboral |
+| Soporte 24x7 | Business Support+, 29 $ el mes de las elecciones | Standard, 100 $ el mes de las elecciones |
 
-**Semana electoral.** Las VM de aplicación suben a 4 vCPU / 16 GB. En AWS, además, MSK pasa a kafka.m7g.large,
-porque los t3 tienen créditos de CPU y AWS no los recomienda para producción. Hay que respetar la regla de
-`docs/rendimiento.md`: 2 instancias x `KAFKA_CONCURRENCIA=3` <= 6 particiones. Los cambios se hacen **antes** de la
-noche electoral, nunca durante.
+Los 2 servidores usan `KAFKA_CONCURRENCIA=3` (2 x 3 = 6 particiones, regla de `docs/rendimiento.md`). Se dimensiona
+ya a lo grande porque, al pagar por horas, la diferencia es de pocos euros al día.
 
-## Resultado (euros al mes)
+## Resultado
 
-| Escenario | AWS sin IVA | AWS con IVA | Azure sin IVA | Azure con IVA |
-|---|---|---|---|---|
-| Apagado entre elecciones (solo discos, copias, fotos, DNS y dominio) | 11 | 13 | 24 | 29 |
-| Reposo: 1 VM de 8 GB encendida, pago por uso | 63 | 76 | 85 | 103 |
-| Reposo: 1 VM de 8 GB reservada 1 año | 44 | 54 | 66 | 80 |
-| Mínima electoral: 1 VM de 16 GB, todo en compose, mes completo | 187 | 226 | 206 | 249 |
-| **Recomendada: alta disponibilidad, mes completo** | **600** | **726** | **865** | **1.046** |
-| Suplemento de la semana electoral (escalado) | 111 | 134 | 35 | 43 |
+### Coste por día encendido (sin IVA)
+
+| Concepto | AWS €/día | Azure €/día |
+|---|---|---|
+| Servidores de aplicación (2) y sus discos | 8,2 | 10,1 |
+| Balanceador | 0,9 | 5,9 |
+| PostgreSQL con réplica y su disco | 8,7 | 9,8 |
+| Kafka | 15,3 | 3,3 |
+| WAF, health checks, IP públicas | 0,8 | 0,1 |
+| **Total alta disponibilidad** | **34,0** | **29,2** |
+| Mínima (1 VM de 16 GB, disco e IP) | 4,3 | 5,2 |
+
+Con IVA: unos **41 €/día en AWS** y **35 €/día en Azure** con alta disponibilidad; unos 5 a 6 €/día la mínima.
+
+En AWS, MSK con kafka.t3.small en vez de m7g.large baja el día a unos 22 € sin IVA. AWS no lo recomienda para
+producción (créditos de CPU), aunque la carga real es pequeña.
+
+### Costes fijos
+
+| Concepto | AWS | Azure |
+|---|---|---|
+| Apagado, al mes (copias de la base, fotos, zona DNS, dominio .es) | 2,6 € | 1,8 € |
+| Soporte 24x7, solo el mes de las elecciones | 27 € (29 $) | 92 € (100 $) |
+| Monitorización (logs y alarmas) por ventana | unos 3 € | unos 3 € |
 
 ### Total por año con una elección
 
 | Plan | AWS sin IVA | AWS con IVA | Azure sin IVA | Azure con IVA |
 |---|---|---|---|---|
-| Mínimo: 11 meses apagado + 1 mes en 1 VM | 309 | 374 | 471 | 570 |
-| **Recomendado: 11 meses en reposo (reservado) + 1 mes de alta disponibilidad + semana escalada** | **1.197** | **1.449** | **1.627** | **1.969** |
-| Alta disponibilidad los 12 meses | 7.197 | 8.708 | 10.375 | 12.553 |
+| **Recomendada: 5 días de pruebas + 5 días de elecciones** | **402** | **486** | **411** | **497** |
+| Recomendada: 3 días de pruebas + 5 de elecciones | 334 | 404 | 352 | 426 |
+| Recomendada: 2 días de pruebas + 4 de elecciones | 266 | 322 | 294 | 356 |
+| Mínima (1 VM): 5 + 5 días, con soporte | 101 | 122 | 166 | 201 |
+| Mínima (1 VM): 5 + 5 días, sin soporte | 74 | 89 | 73 | 89 |
 
-Fuera de la nube, el dominio cuesta de 10 a 16 €/año y ya va incluido en las cifras de arriba.
+Cada día más de cualquier ventana suma unos 41 € con IVA en AWS y 35 € en Azure. El dominio va incluido.
 
-**AWS sale más barato** en la opción con alta disponibilidad por dos motivos:
+**Las dos nubes salen casi igual.** Por día Azure es algo más barato (Event Hubs cuesta mucho menos que MSK), pero su
+soporte 24x7 cuesta 100 $ frente a 29 $ en AWS. Sin soporte, Azure sería unos 70 € más barato al año.
 
-- El balanceador de AWS cuesta unos 28 €/mes, frente a unos 178 € del Application Gateway de Azure.
-- Azure exige el soporte Standard para tener atención 24x7.
-
-En Azure se puede bajar a unos 700 €/mes cambiando el Application Gateway por un Load Balancer Standard (17 €) y TLS
-en las propias VM con Caddy. Se pierde la terminación TLS gestionada.
+Como comparación, con el planteamiento anterior (una VM en reposo todo el año y un mes entero con alta
+disponibilidad) salían unos 1.450 € con IVA en AWS y 1.970 € en Azure. Las tablas mensuales del desglose siguen
+valiendo como referencia de precios.
 
 ## Desglose
+
+Precios por mes completo (730 h), como referencia. Las cifras por día de arriba salen de estos mismos precios.
 
 ### AWS, alta disponibilidad (mes)
 
@@ -207,8 +241,8 @@ certificado) delante.
 
 ### Operación
 
-- **Infraestructura como código (Terraform o Bicep/CloudFormation):** el entorno con alta disponibilidad se levanta y
-  se apaga en minutos, que es lo que hace barata la opción recomendada.
+- **Infraestructura como código (Terraform o Bicep/CloudFormation):** imprescindible. Levanta el entorno en unos 30
+  a 45 minutos, restaura la copia y lo borra al terminar conservando solo copias y fotos.
 - **Simulacro completo** (`simular.py`) en el entorno de la nube una o dos semanas antes, y vaciado de `envio_voto`,
   `envio` y `envio_estado` después.
 - **Alarmas:** 5xx del balanceador, retraso del consumidor de `envios.entrada`, CPU y conexiones de la base y espacio
@@ -218,14 +252,18 @@ certificado) delante.
 
 ## Recomendación
 
-**AWS en eu-south-2 (España), con la opción recomendada.** Cuesta unos **1.450 €/año con IVA**:
+**Alta disponibilidad solo en las ventanas, con infraestructura como código.** Cuesta unos **490 €/año con IVA**
+con cinco días de pruebas y cinco de elecciones, en cualquiera de las dos nubes. Cada día extra suma unos 35 a 41 €.
 
-- Unos 54 €/mes de reposo.
-- Unos 730 € el mes de las elecciones.
-- Unos 135 € más la semana electoral.
+- **AWS (eu-south-2, España):** unos 486 €/año. MSK es el mismo Kafka que ya usa el código, y el soporte 24x7 es
+  barato (29 $).
+- **Azure (Spain Central, Madrid):** unos 497 €/año. Event Hubs habla el protocolo Kafka pero no es Kafka: hay que
+  probar los topics de reintento y SASL antes.
 
-Es la más barata con alta disponibilidad real. Todo está en una región española, y MSK es Kafka nativo, que es lo
-que el código ya usa. Azure es viable por unos 2.000 €/año con IVA, o unos 1.800 € quitando el Application Gateway.
+Recomiendo **AWS** por compatibilidad con el Kafka actual y menos riesgo, a igualdad de precio.
 
-**Si el presupuesto es muy justo,** la opción mínima cuesta unos 375 €/año con IVA en AWS. Se apoya en la cola local
-del móvil para aguantar una caída, sin redundancia.
+**Si el presupuesto es muy justo,** la mínima (una VM con el compose de hoy) cuesta unos 90 a 120 €/año con IVA. Se
+apoya en la cola local del móvil para aguantar una caída, sin redundancia.
+
+El trabajo previo que hace falta en ambos casos es la infraestructura como código y una prueba de levantar, restaurar
+y apagar el entorno completo.
