@@ -1,9 +1,11 @@
 package es.interventores.servidor.demo;
 
 import es.interventores.servidor.servicio.CacheCandidaturas;
+import es.interventores.servidor.servicio.ServicioZonas;
 import es.interventores.servidor.dominio.*;
 import java.util.List;
 import es.interventores.servidor.seguridad.PropiedadesInterventores;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
@@ -27,10 +29,20 @@ public class DatosDemo implements ApplicationRunner {
     private final PasswordEncoder encoder;
     private final TransactionTemplate tx;
     private final CacheCandidaturas cacheCandidaturas;
+    private final ServicioZonas servicioZonas;
+    private final ZonaRepository zonas;
+    private final ParticipacionReferenciaRepository referencias;
+    private final String eleccionReferencia;
 
     public DatosDemo(PropiedadesInterventores props, CircunscripcionRepository circunscripciones, MesaRepository mesas,
                      ConcejoRepository concejos, CandidaturaRepository candidaturas, InterventorRepository interventores,
-                     PasswordEncoder encoder, TransactionTemplate tx, CacheCandidaturas cacheCandidaturas) {
+                     PasswordEncoder encoder, TransactionTemplate tx, CacheCandidaturas cacheCandidaturas,
+                     ServicioZonas servicioZonas, ZonaRepository zonas, ParticipacionReferenciaRepository referencias,
+                     @Value("${interventores.referencia.eleccion:Autonómicas 2023}") String eleccionReferencia) {
+        this.servicioZonas = servicioZonas;
+        this.zonas = zonas;
+        this.referencias = referencias;
+        this.eleccionReferencia = eleccionReferencia;
         this.props = props;
         this.circunscripciones = circunscripciones;
         this.mesas = mesas;
@@ -83,6 +95,23 @@ public class DatosDemo implements ApplicationRunner {
             pedro.getConcejos().add(cjs.get(0));
             pedro.getConcejos().add(cjs.get(1));
             interventores.save(pedro);
+
+            // Zonas (Juntas Electorales de Zona) para los concejos de ejemplo y un coordinador de la zona de Oviedo.
+            servicioZonas.inicializar();
+            Interventor zonaOviedo = new Interventor("zona-oviedo", "Coordinador de zona de Oviedo", "600000004",
+                    encoder.encode("clave-zona"), Perfil.COORDINADOR_ZONA);
+            zonas.findByCodigo("JEZ-10").ifPresent(z -> zonaOviedo.getZonas().add(z));
+            interventores.save(zonaOviedo);
+
+            // Participación de referencia (ficticia) para comparar: 14 h, 18 h y final.
+            int[][] censos = {{173514, 48000, 79000, 108000}, {220525, 61000, 100000, 139000}, {9530, 2700, 4400, 6000}};
+            for (int i = 0; i < cjs.size(); i++) {
+                String[] horas = {"14", "18", "FINAL"};
+                for (int h = 0; h < horas.length; h++) {
+                    referencias.save(new ParticipacionReferencia(eleccionReferencia, cjs.get(i), horas[h],
+                            censos[i][0], censos[i][h + 1]));
+                }
+            }
         });
         cacheCandidaturas.invalidar();
     }

@@ -26,6 +26,7 @@ public class ServicioTokens {
      */
     private static String scope(Interventor i) {
         if (i.isDebeCambiarPassword()) return ConfiguracionSeguridad.SCOPE_CAMBIAR_PASSWORD;
+        // Coordinación central y de zona comparten el scope; la diferencia es el ámbito (AmbitoCoordinacion).
         return i.isCoordinacion() ? "interventor coordinacion" : "interventor";
     }
 
@@ -36,6 +37,7 @@ public class ServicioTokens {
                 .issuedAt(ahora)
                 .expiresAt(ahora.plus(duracion))
                 .claim("scope", scope(interventor))
+                .claim("perfil", interventor.getPerfil().name())
                 .build();
         JwsHeader cabecera = JwsHeader.with(MacAlgorithm.HS256).build();
         return encoder.encode(JwtEncoderParameters.from(cabecera, claims)).getTokenValue();

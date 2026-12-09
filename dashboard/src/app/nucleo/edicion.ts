@@ -1,8 +1,8 @@
-import { Candidatura, HORAS, Mesa, TipoPendiente } from '../modelo';
+import { Candidatura, HORAS, Mesa, TipoDato } from '../modelo';
 import { participacionMesa } from './calculos';
 
 export interface TipoEdicion {
-  valor: TipoPendiente;
+  valor: TipoDato;
   texto: string;
 }
 
@@ -15,7 +15,7 @@ export const TIPOS_EDICION: TipoEdicion[] = [
   { valor: 'ESCRUTINIO_MUNICIPAL', texto: 'Escrutinio municipal' },
 ];
 
-export const esEscrutinio = (t: TipoPendiente): boolean => t === 'ESCRUTINIO' || t === 'ESCRUTINIO_MUNICIPAL';
+export const esEscrutinio = (t: TipoDato): boolean => t === 'ESCRUTINIO' || t === 'ESCRUTINIO_MUNICIPAL';
 
 /** Valores del formulario, tal como se teclean (texto). */
 export interface FormularioDatos {
@@ -46,7 +46,7 @@ export function formularioVacio(candidaturas: Candidatura[]): FormularioDatos {
 }
 
 /** Formulario precargado con el valor actual de la mesa para ese tipo (vacío si no hay dato). */
-export function precargar(mesa: Mesa, tipo: TipoPendiente, candidaturas: Candidatura[]): FormularioDatos {
+export function precargar(mesa: Mesa, tipo: TipoDato, candidaturas: Candidatura[]): FormularioDatos {
   const f = formularioVacio(candidaturas);
   if (!esEscrutinio(tipo)) {
     const hora = HORAS.find((h) => tipo === `PARTICIPACION_${h}`);
@@ -65,7 +65,7 @@ export function precargar(mesa: Mesa, tipo: TipoPendiente, candidaturas: Candida
 }
 
 /** ¿Está el dato (mesa, tipo) fijado por coordinación? */
-export function fijadoPorCoordinacion(mesa: Mesa, tipo: TipoPendiente): boolean {
+export function fijadoPorCoordinacion(mesa: Mesa, tipo: TipoDato): boolean {
   if (mesa.fijadosPorCoordinacion?.includes(tipo)) return true;
   if (tipo === 'ESCRUTINIO') return mesa.escrutinio?.porCoordinacion === true;
   if (tipo === 'ESCRUTINIO_MUNICIPAL') return mesa.escrutinioMunicipal?.porCoordinacion === true;
@@ -73,7 +73,7 @@ export function fijadoPorCoordinacion(mesa: Mesa, tipo: TipoPendiente): boolean 
 }
 
 /** Mismas reglas que el servidor (ValidadorEnvio): números válidos, votantes <= censo y suma = votantes. */
-export function validar(tipo: TipoPendiente, censo: number, f: FormularioDatos, candidaturas: Candidatura[]): ResultadoValidacion {
+export function validar(tipo: TipoDato, censo: number, f: FormularioDatos, candidaturas: Candidatura[]): ResultadoValidacion {
   const errores: string[] = [];
   const campos: Record<string, string> = {};
   const poner = (campo: string, mensaje: string) => {
@@ -120,7 +120,7 @@ export function validar(tipo: TipoPendiente, censo: number, f: FormularioDatos, 
 export interface EnvioEntrada {
   uuidCliente: string;
   mesa: string;
-  tipo: TipoPendiente;
+  tipo: TipoDato;
   votantes: number;
   votosBlancos?: number;
   votosNulos?: number;
@@ -131,7 +131,7 @@ export interface EnvioEntrada {
 
 export function construirEnvio(
   mesa: string,
-  tipo: TipoPendiente,
+  tipo: TipoDato,
   f: FormularioDatos,
   candidaturas: Candidatura[],
   motivo: string,

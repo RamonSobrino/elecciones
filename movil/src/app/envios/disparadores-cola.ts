@@ -5,6 +5,7 @@ import { Network } from '@capacitor/network';
 import { ApiServidor } from '../nucleo/api-servidor';
 import { selectorServidor } from '../nucleo/servidor-activo';
 import { ColaFotos } from '../actas/cola-fotos';
+import { ColaOperaciones } from '../jornada/cola-operaciones';
 import { ColaEnvios } from './cola-envios';
 
 const PERIODO_MS = 60_000;
@@ -14,6 +15,7 @@ const PERIODO_MS = 60_000;
 export class DisparadoresCola {
   private readonly cola = inject(ColaEnvios);
   private readonly fotos = inject(ColaFotos);
+  private readonly operaciones = inject(ColaOperaciones);
   private readonly api = inject(ApiServidor);
   /** Hay conexión según el sistema (no garantiza que el servidor responda). */
   readonly enLinea = signal(true);
@@ -27,6 +29,11 @@ export class DisparadoresCola {
       await this.cola.cargar();
     } catch (e) {
       console.error('No se pudo leer el almacén local de envíos', e);
+    }
+    try {
+      await this.operaciones.cargar();
+    } catch (e) {
+      console.error('No se pudo leer el almacén local de constitución e incidencias', e);
     }
     try {
       await this.fotos.cargar();
@@ -75,9 +82,12 @@ export class DisparadoresCola {
     void this.elegirYProcesar();
   }
 
-  private procesarTodo(): Promise<void> {
+  private async procesarTodo(): Promise<void> {
+    // Las incidencias van antes que sus fotos: la foto espera a que la incidencia esté en el servidor.
+    const envios = this.cola.procesar();
+    await this.operaciones.procesar();
     void this.fotos.procesar();
-    return this.cola.procesar();
+    await envios;
   }
 
   /** Antes de vaciar la cola, la app nativa elige el servidor (los envíos pendientes salen por el activo). */

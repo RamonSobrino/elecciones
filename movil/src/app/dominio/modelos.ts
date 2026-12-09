@@ -52,6 +52,18 @@ export interface Mesa {
   bloqueados?: string[];
   /** Valores que puso coordinación, por tipo (para mostrarlos en solo lectura). */
   datosCoordinacion?: Record<string, DatosCoordinacion>;
+  /** Constitución de la mesa ya guardada en el servidor (null o ausente = sin dato). */
+  constitucion?: ConstitucionServidor | null;
+}
+
+/** Constitución de la mesa tal como la devuelve GET /mis-mesas. */
+export interface ConstitucionServidor {
+  constituida: boolean;
+  /** HH:mm (puede venir con segundos o faltar si no se constituyó). */
+  hora?: string | null;
+  observaciones?: string | null;
+  /** Coordinación la fijó: solo lectura para el interventor. */
+  deCoordinacion?: boolean;
 }
 
 export interface DatosCoordinacion {
@@ -74,12 +86,13 @@ export interface Candidatura {
   orden: number;
 }
 
-export type Perfil = 'INTERVENTOR' | 'APODERADO' | 'COORDINACION';
+export type Perfil = 'INTERVENTOR' | 'APODERADO' | 'COORDINACION' | 'COORDINADOR_ZONA';
 
 export const ETIQUETA_PERFIL: Record<Perfil, string> = {
   INTERVENTOR: 'Interventor',
   APODERADO: 'Apoderado',
   COORDINACION: 'Coordinación',
+  COORDINADOR_ZONA: 'Coordinador de zona',
 };
 
 export interface ConcejoApoderado {

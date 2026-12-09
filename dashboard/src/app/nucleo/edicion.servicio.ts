@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { Candidatura, Mesa, TipoPendiente } from '../modelo';
+import { Candidatura, Mesa, TipoDato } from '../modelo';
 import { estaPendiente } from './calculos';
 import { EnvioEntrada, TIPOS_EDICION } from './edicion';
 import { PanelServicio } from './panel.servicio';
@@ -15,7 +15,7 @@ export const SONDEO_MAXIMO_MS = 15000;
 export interface Solicitud {
   mesa: Mesa;
   concejo: string;
-  tipo: TipoPendiente;
+  tipo: TipoDato;
   candidaturasAutonomicas: Candidatura[];
   candidaturasMunicipales: Candidatura[];
 }
@@ -56,7 +56,7 @@ export class EdicionServicio {
   readonly guardados = signal(0);
 
   /** Abre el formulario para una mesa del panel, por su código (sin tipo: el primero que falte en la mesa). Devuelve false si no está en el panel. */
-  abrir(codigo: string, tipo?: TipoPendiente): boolean {
+  abrir(codigo: string, tipo?: TipoDato): boolean {
     const p = this.panel.panel();
     if (!p) return false;
     for (const c of p.circunscripciones) {

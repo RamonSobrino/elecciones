@@ -5,6 +5,7 @@ import { MesaPendiente, TipoPendiente } from '../modelo';
 import { EdicionServicio } from '../nucleo/edicion.servicio';
 
 const TIPOS: { valor: TipoPendiente; texto: string }[] = [
+  { valor: 'CONSTITUCION', texto: 'Constitución de la mesa' },
   { valor: 'PARTICIPACION_12', texto: 'Participación 12 h' },
   { valor: 'PARTICIPACION_14', texto: 'Participación 14 h' },
   { valor: 'PARTICIPACION_16', texto: 'Participación 16 h' },
@@ -55,7 +56,9 @@ const TIPOS: { valor: TipoPendiente; texto: string }[] = [
                     }
                   </div>
                   <div class="accion-mesa">
+                    @if (tipo() !== 'CONSTITUCION') {
                     <button type="button" class="boton mini primario" (click)="introducir(m.codigo)" [attr.aria-label]="'Introducir ' + nombreTipo() + ' de la mesa ' + m.codigo">Introducir</button>
+                    }
                   </div>
                 </li>
               }
@@ -111,7 +114,9 @@ export class Pendientes implements OnInit {
   }
 
   protected introducir(codigo: string): void {
-    if (!this.edicion.abrir(codigo, this.tipo())) this.error.set('Los datos de la mesa aún no se han cargado en el panel. Inténtalo de nuevo en unos segundos.');
+    const tipo = this.tipo();
+    if (tipo === 'CONSTITUCION') return; // la constitución la confirma el interventor desde la app
+    if (!this.edicion.abrir(codigo, tipo)) this.error.set('Los datos de la mesa aún no se han cargado en el panel. Inténtalo de nuevo en unos segundos.');
   }
 
   protected elegir(t: TipoPendiente): void {

@@ -119,12 +119,29 @@ python3 simular.py --url http://localhost:8099/api --clave '<CLAVE_PRUEBA>' \
 ```
 
 Fases: `participacion12`, `participacion14`, `participacion16`, `participacion18`, `escrutinio` (autonómico),
-`escrutinio_municipal` o `todo` (todas, en ese orden). Los votantes crecen con la hora: ~12 % del censo a las 12 h,
+`escrutinio_municipal`, `constitucion`, `incidencias`, `documentos` o `todo` (todas, en el orden de la jornada:
+constitución, documentos, participación de las 12 h, incidencias, participación de las 14, 16 y 18 h, escrutinio
+autonómico y municipal). Los votantes crecen con la hora: ~12 % del censo a las 12 h,
 ~22 % a las 14 h, ~33 % a las 16 h, ~45 % a las 18 h y ~58 % en el escrutinio. El municipal usa las
 `candidaturasMunicipales` que `/mis-mesas` da para cada mesa y unos votantes parecidos a los del autonómico (±2 %, sin
 pasar del censo); conviene lanzar `escrutinio` antes (con `todo` ya va en ese orden). Imprime los códigos HTTP y los tiempos, y con
-`--coordinacion-clave` un resumen de `GET /resultados`. Los 503 se reintentan con el mismo uuid. Repetir una fase
-envía correcciones (nuevas versiones), no duplicados.
+`--coordinacion-clave` un resumen de `GET /resultados` y del panel (constituidas, incidencias por estado y cobertura).
+Los 503 se reintentan con el mismo uuid. Repetir una fase de datos envía correcciones (nuevas versiones), no duplicados.
+
+Fases de la jornada (solo los interventores que tienen mesa; el 2 % de las mesas sin interventor de los datos de
+prueba no participa):
+- `constitucion`: cada interventor confirma la constitución de su mesa a una hora entre las 8:30 y las 9:30 simuladas;
+  ~1 % se declara «no constituida» con una observación. Repetirla manda una constitución nueva (vale la última).
+- `incidencias`: ~4 % de las mesas abren una incidencia con categoría y gravedad aleatorias; la mitad con una foto
+  JPEG pequeña (generada en memoria, distinta cada vez) como documento `INCIDENCIA`. Con `--coordinacion-clave`,
+  coordinación atiende después una parte: ~25 % pasa a `EN_GESTION` y ~30 % a `EN_GESTION` y luego `RESUELTA`, con
+  nota (el resto queda `ABIERTA`). Repetirla abre incidencias nuevas.
+- `documentos`: ~10 % de las mesas suben una foto del acta de constitución y ~2 % un «otro documento» con descripción
+  (límite de 6 y 10 fotos por mesa, tipo y usuario).
+
+Las fases nuevas dejan filas en `constitucion_mesa`, `incidencia`, `incidencia_historial` y `acta_foto` (y ficheros de
+fotos en el volumen de actas), que el `TRUNCATE` habitual de `envio_voto, envio, envio_estado` no toca. Decidir con
+Ramon si se vacían también antes de una prueba nueva; en ningún caso se borra el volumen de PostgreSQL.
 
 ## Reiniciar desde cero
 

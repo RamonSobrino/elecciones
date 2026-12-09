@@ -1,6 +1,7 @@
 package es.interventores.servidor.demo;
 
 import es.interventores.servidor.servicio.CacheCandidaturas;
+import es.interventores.servidor.servicio.ServicioZonas;
 import es.interventores.servidor.dominio.*;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -27,7 +28,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Datos de PRUEBA GENERAL de Asturias: 78 concejos reales (fichero {@code prueba/concejos-asturias.csv}),
  * las mesas, un interventor por mesa ({@code i0001}, {@code i0002}...), un apoderado por concejo
- * ({@code a33044}...) y el usuario {@code coordinacion}.
+ * ({@code a33044}...), un coordinador de zona por Junta Electoral de Zona ({@code z01}..{@code z18}) y el usuario
+ * {@code coordinacion}. Una de cada 50 mesas (2 %) no tiene interventor asignado (su usuario existe, sin mesa).
  *
  * <p>Las mesas salen de {@code prueba/mesas-asturias.csv}
  * ({@code ine;distrito;seccion;mesa;censo;local;direccion;localidad}): las 1.443 mesas oficiales de la relación de
@@ -50,6 +52,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class DatosPrueba implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(DatosPrueba.class);
     static final int ELECTORES_POR_MESA = 800;
+    /** Una de cada 50 mesas (2 %) se queda sin interventor asignado. */
+    static final int MESAS_SIN_INTERVENTOR = 50;
 
     private final boolean activo;
     private final String clavePrueba;
@@ -62,13 +66,18 @@ public class DatosPrueba implements ApplicationRunner {
     private final PasswordEncoder encoder;
     private final TransactionTemplate tx;
     private final CacheCandidaturas cacheCandidaturas;
+    private final ServicioZonas servicioZonas;
+    private final ZonaRepository zonas;
 
     public DatosPrueba(@Value("${interventores.datos-prueba:false}") boolean activo,
                        @Value("${interventores.clave-prueba:}") String clavePrueba,
                        @Value("${interventores.clave-coordinacion:}") String claveCoordinacion,
                        CircunscripcionRepository circunscripciones, MesaRepository mesas,
                        ConcejoRepository concejosRepo, CandidaturaRepository candidaturas, InterventorRepository interventores,
-                       PasswordEncoder encoder, TransactionTemplate tx, CacheCandidaturas cacheCandidaturas) {
+                       PasswordEncoder encoder, TransactionTemplate tx, CacheCandidaturas cacheCandidaturas,
+                       ServicioZonas servicioZonas, ZonaRepository zonas) {
+        this.servicioZonas = servicioZonas;
+        this.zonas = zonas;
         this.activo = activo;
         this.clavePrueba = clavePrueba;
         this.claveCoordinacion = claveCoordinacion;
@@ -108,7 +117,10 @@ public class DatosPrueba implements ApplicationRunner {
                 // Despliegues anteriores a los apoderados: se crean los que falten (uno por concejo).
                 int nuevos = mesas.count() > 0 ? completarApoderados() : 0;
                 if (nuevos > 0) log.info("Datos de prueba: creados {} apoderados que faltaban", nuevos);
-                if (!concejosCreados && nuevos == 0) log.info("Datos de prueba: la base ya tiene datos, no se crea nada");
+                // Despliegues anteriores a las zonas: se crean los coordinadores de zona que falten.
+                int coordinadores = mesas.count() > 0 ? completarCoordinadoresZona() : 0;
+                if (coordinadores > 0) log.info("Datos de prueba: creados {} coordinadores de zona que faltaban", coordinadores);
+                if (!concejosCreados && nuevos == 0 && coordinadores == 0) log.info("Datos de prueba: la base ya tiene datos, no se crea nada");
                 return;
             }
             List<Concejo> guardados = concejosRepo.saveAll(filasConcejo(concejos));
@@ -149,14 +161,17 @@ public class DatosPrueba implements ApplicationRunner {
             for (Mesa m : guardadas) {
                 Interventor i = new Interventor("i%04d".formatted(numero),
                         "Interventor %d (%s)".formatted(numero, m.getConcejo()), "600000000", hashPrueba, false);
-                i.getMesas().add(m);
+                // Una de cada MESAS_SIN_INTERVENTOR mesas (2 %) queda sin interventor asignado, para que el semáforo
+                // de cobertura tenga ámbar. El usuario iNNNN existe igual (sin mesa), así simular.py funciona igual.
+                if (numero % MESAS_SIN_INTERVENTOR != 0) i.getMesas().add(m);
                 lista.add(i);
                 numero++;
             }
             interventores.saveAll(lista);
             int apoderados = completarApoderados();
-            log.info("Datos de prueba creados: {} mesas, {} interventores, {} apoderados y {} circunscripciones",
-                    guardadas.size(), lista.size() - 1, apoderados, circ.size());
+            int coordinadores = completarCoordinadoresZona();
+            log.info("Datos de prueba creados: {} mesas, {} interventores, {} apoderados, {} coordinadores de zona y {} circunscripciones",
+                    guardadas.size(), lista.size() - 1, apoderados, coordinadores, circ.size());
         });
         cacheCandidaturas.invalidar();
     }
@@ -175,6 +190,32 @@ public class DatosPrueba implements ApplicationRunner {
             Interventor a = new Interventor(usuario, "Apoderado de " + c.getNombre(), "600000000", hash, Perfil.APODERADO);
             a.getConcejos().add(c);
             nuevos.add(a);
+        }
+        interventores.saveAll(nuevos);
+        return nuevos.size();
+    }
+
+    private static final java.util.regex.Pattern CODIGO_ZONA = java.util.regex.Pattern.compile("JEZ-(\\d+)");
+
+    /**
+     * Crea un coordinador de zona por cada Junta Electoral de Zona ({@code z} + número, {@code z01}..{@code z18}) con
+     * la clave de prueba, asignado a su zona, para las que aún no lo tienen. Antes asegura que las zonas existen
+     * (las precarga también {@code InicializadorZonas}, que se ejecuta después). Devuelve cuántos ha creado.
+     */
+    private int completarCoordinadoresZona() {
+        servicioZonas.inicializar();
+        String hash = null;
+        List<Interventor> nuevos = new ArrayList<>();
+        for (Zona z : zonas.findAllByOrderByOrdenAscNombreAsc()) {
+            var m = CODIGO_ZONA.matcher(z.getCodigo());
+            if (!m.matches()) continue;
+            String usuario = "z" + (m.group(1).length() < 2 ? "0" + m.group(1) : m.group(1));
+            if (interventores.existsByUsuario(usuario)) continue;
+            if (hash == null) hash = encoder.encode(clavePrueba);
+            Interventor c = new Interventor(usuario, "Coordinador de zona de " + z.getNombre(), "600000000", hash,
+                    Perfil.COORDINADOR_ZONA);
+            c.getZonas().add(z);
+            nuevos.add(c);
         }
         interventores.saveAll(nuevos);
         return nuevos.size();

@@ -10,6 +10,9 @@ public class Concejo {
     private String ine;
     private String nombre;
     private int concejales;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "zona_id")
+    private Zona zona;
 
     protected Concejo() {}
 
@@ -23,4 +26,6 @@ public class Concejo {
     public String getIne() { return ine; }
     public String getNombre() { return nombre; }
     public int getConcejales() { return concejales; }
+    public Zona getZona() { return zona; }
+    public void setZona(Zona zona) { this.zona = zona; }
 }

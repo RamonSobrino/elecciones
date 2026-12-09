@@ -2,12 +2,15 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../environments/environment';
+import { Perfil, ZonaRef } from '../modelo';
 import { Sesion } from '../nucleo/sesion';
 
 interface RespuestaLogin {
   token: string;
   nombre: string;
   coordinacion: boolean;
+  perfil?: Perfil | string;
+  zonas?: ZonaRef[];
 }
 
 @Component({
@@ -59,7 +62,7 @@ export class Entrada {
             return;
           }
           this.clave = '';
-          this.sesion.iniciar(r.token, r.nombre);
+          this.sesion.iniciar(r.token, r.nombre, r.perfil === 'COORDINADOR_ZONA' ? 'COORDINADOR_ZONA' : 'COORDINACION', r.zonas);
         },
         error: (e: unknown) => {
           this.enviando.set(false);

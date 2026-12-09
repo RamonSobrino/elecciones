@@ -126,6 +126,8 @@ export function estaPendiente(m: Mesa, tipo: TipoPendiente): boolean {
       return m.escrutinio == null;
     case 'ESCRUTINIO_MUNICIPAL':
       return m.escrutinioMunicipal == null;
+    case 'CONSTITUCION':
+      return m.constitucion == null || m.constitucion === 'SIN_DATO';
   }
 }
 

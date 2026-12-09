@@ -56,14 +56,22 @@ Los errores devuelven `{"errores": ["mensaje en español", ...]}`.
 | Método y ruta | Quién | Descripción |
 |---|---|---|
 | `GET /salud` | público | Devuelve `{"estado":"ok"}` |
-| `POST /auth/login` | público | Devuelve token, nombre, `coordinacion`, `perfil` y `debeCambiarPassword`. 401 si los datos son incorrectos o el usuario está inactivo |
+| `POST /auth/login` | público | Devuelve token, nombre, `coordinacion`, `perfil`, `debeCambiarPassword` y `zonas` (`[{id, nombre}]`, solo coordinador de zona). Actualiza `ultimo_acceso`. 401 si los datos son incorrectos o el usuario está inactivo |
 | `GET /mis-mesas` | interventor, apoderado | Sus mesas (las de sus concejos si es apoderado), `perfil`, `concejos` y la lista de candidaturas |
 | `POST /auth/cambiar-password` | cualquier usuario | Cambia la clave propia (204). Obligatorio tras recibir una temporal. Ver `docs/usuarios.md` |
 | `/coordinacion/usuarios`, `/coordinacion/concejos`, `/coordinacion/mesas` | coordinación | Gestión de usuarios. Ver `docs/usuarios.md` |
 | `POST /envios` | interventor | Envía participación o escrutinio. **202** `{"uuidCliente","estado":"ACEPTADO"}` si se acepta y se guardará enseguida; 200 con `duplicado=true` si ya estaba guardado |
 | `GET /envios/{uuid}/estado` | su interventor o coordinación | `{uuidCliente, estado, motivo, version, actualizadoEn}`. Estados: `ACEPTADO`, `GUARDADO`, `RECHAZADO`. 404 si no existe, 403 si es de otro interventor |
-| `GET /resultados` | coordinación | Totales de Asturias y por circunscripción, escaños y datos por mesa |
-| `GET /coordinacion/mesas-pendientes?tipo=...` | coordinación | Mesas sin ningún envío del tipo indicado, con sus interventores |
+| `GET /resultados` | coordinación central | Totales de Asturias y por circunscripción, escaños y datos por mesa (403 para un coordinador de zona) |
+| `GET /coordinacion/mesas-pendientes?tipo=...` | coordinación | Mesas sin ningún envío del tipo indicado (o `CONSTITUCION`), con sus interventores. Solo las de su ámbito |
+| `POST /constitucion` | interventor, apoderado, coordinación | Constitución de la mesa. 201, 200 (reintento), 409, 400, 403, 404. Ver `docs/zonas-y-jornada.md` |
+| `POST /incidencias`, `GET /mis-incidencias` | interventor, apoderado, coordinación | Incidencias de la mesa y las propias con la nota de coordinación |
+| `POST /actas` y `POST /documentos` (alias) | interventor, apoderado, coordinación | Documentos de la mesa (actas, constitución, incidencia, otros). Ver `docs/actas.md` |
+| `GET/POST/PUT/DELETE /coordinacion/zonas...` | coordinación | Zonas: ver (cada uno las suyas) y editar (solo central) |
+| `GET /coordinacion/incidencias`, `PUT /coordinacion/incidencias/{id}` | coordinación | Lista filtrada por ámbito y cambio de estado con nota |
+| `GET /coordinacion/cobertura` | coordinación | Semáforo de cobertura por mesa con quién llamar |
+| `GET /coordinacion/documentos` | coordinación | Documentos subidos (paginado, por ámbito) |
+| `GET /coordinacion/panel`, `/coordinacion/panel/eventos` | coordinación | Panel en directo filtrado por ámbito. Ver `docs/dashboard.md` |
 
 **Para la app móvil:** tratar 200 y 202 como "entregado" y dejar de reintentar. Después puede consultar
 `GET /envios/{uuid}/estado` hasta ver `GUARDADO` (con su versión) o `RECHAZADO` (con el motivo). Un 503 significa que el servidor
@@ -97,6 +105,29 @@ TOKEN_C=$(curl -s -X POST localhost:8080/auth/login -H 'Content-Type: applicatio
 curl -H "Authorization: Bearer $TOKEN_C" localhost:8080/resultados
 curl -H "Authorization: Bearer $TOKEN_C" "localhost:8080/coordinacion/mesas-pendientes?tipo=ESCRUTINIO"
 ```
+
+## Coordinadores de zona, constitución, incidencias y cobertura
+
+Diseño completo en `docs/zonas-y-jornada.md`. Resumen de lo implementado:
+
+- **Ámbito.** El token de un coordinador de zona lleva el scope `coordinacion` y la claim `perfil`; sus zonas se leen de la
+  base de datos (caché de 5 s que se invalida al editar zonas o usuarios, `ServicioAmbito`). Todo `/coordinacion/**` filtra por
+  ese ámbito y responde `403 {"errores":["Fuera de tu zona"]}` fuera de él. Solo coordinación central edita zonas, crea
+  coordinadores y llama a `/resultados`.
+- **Zonas.** `InicializadorZonas` precarga al arrancar las 18 Juntas Electorales de Zona desde
+  `zonas/juntas-electorales-zona-asturias.csv` (`ine;zona_codigo;zona_nombre`) y después solo asigna concejos sin zona. Se desactiva
+  con `interventores.zonas.precargar=false`. `POST /coordinacion/zonas/restablecer` vuelve a la asignación oficial.
+- **Participación de referencia.** `CargadorReferencia` lee `prueba/participacion-2023.csv` (`ine;hora;censo;votantes`, hora
+  `14`, `18` o `FINAL`) si la tabla está vacía; es tolerante (sin fichero o con filas inválidas, simplemente no hay referencia).
+  Propiedades: `interventores.referencia.eleccion` (etiqueta, por defecto "Autonómicas 2023") y
+  `interventores.referencia.fichero` (por defecto `classpath:prueba/participacion-2023.csv`).
+- **Cobertura.** `interventores.jornada.inicio` (ISO 8601, opcional): si se configura, solo cuentan los accesos desde esa hora.
+- **Panel.** `CalculadorPanel` calcula un modelo de toda Asturias con consultas de conjunto (sin N+1) y `ServicioPanel` lo
+  recalcula en segundo plano; cada ámbito (central o zona) recibe su vista, cacheada por ámbito dentro de cada modelo. La
+  `version` es la suma de los últimos ids de `envio`, `acta_foto`, `constitucion_mesa` e `incidencia_historial`; un login o una
+  edición de zonas/usuarios fuerzan el recálculo sin cambiar la versión anunciada.
+- Usuarios de prueba: `DatosDemo` (dev) añade `zona-oviedo` / `clave-zona`; `DatosPrueba` crea `z01`..`z18` (un coordinador por
+  zona, con la clave común de prueba) y deja sin interventor asignado una de cada 50 mesas (el usuario `iNNNN` existe, sin mesa).
 
 ## Reglas de validación de un envío
 

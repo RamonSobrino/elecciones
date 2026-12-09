@@ -7,10 +7,21 @@
 | `INTERVENTOR` | Datos de **su mesa** (como mucho una; 0 = sin asignar) | Tabla `asignacion` (usuario ↔ mesa), única por usuario |
 | `APODERADO` | Datos de **todas** las mesas de sus concejos | Tabla `apoderado_concejo` (usuario ↔ concejo) |
 | `COORDINACION` | Cualquier mesa; ve el panel y gestiona usuarios | No se crea ni modifica por la API |
+| `COORDINADOR_ZONA` | Cualquier mesa **de sus zonas**; ve el panel de su zona y gestiona interventores y apoderados de ella | Tabla `coordinador_zona` (usuario ↔ zona, una o varias); lo crea y lo asigna solo coordinación central |
 
 **Un interventor tiene como mucho una mesa.** Coordinación puede cambiarla por otra, nunca darle varias (una mesa sí
 puede tener varios interventores). Migración `V7__interventor_una_mesa.sql`: conserva la de menor `mesa_id` si había
 duplicados y crea el índice único `ux_asignacion_interventor` sobre `asignacion(interventor_id)`.
+
+**Coordinador de zona.** Entra en `/coordinacion/**` con el mismo scope que coordinación y la claim `perfil` en el token. Sus
+zonas (Juntas Electorales de Zona o las que defina coordinación central) **no** van en el token: se leen de la base de datos
+con una caché de 5 s que se invalida al editar zonas o usuarios. Fuera de su ámbito recibe `403 {"errores":["Fuera de tu zona"]}`.
+Puede, dentro de su ámbito: ver el panel y los documentos, ver y gestionar incidencias, ver la cobertura, enviar y fijar datos
+(un dato suyo bloquea igual que uno de coordinación central: la columna `interventor.coordinacion` es verdadera para ambos
+perfiles) y dar de alta, modificar, reasignar y reenviar la clave de **interventores y apoderados** cuyas mesas o concejos sean
+todos de su zona (un usuario recién creado, sin mesa ni concejo, lo puede colocar él). No puede: ver ni tocar usuarios de otras
+zonas, ni coordinadores, ni editar zonas, ni consultar `GET /resultados` ni el hemiciclo (el panel le llega con `resultados: null`).
+Migración `V9__zonas_y_jornada.sql`: `zona`, `concejo.zona_id`, `coordinador_zona` e `interventor.ultimo_acceso`.
 
 La tabla `interventor` es la de usuarios (nombre por compatibilidad). Migración `V6__usuarios_apoderados.sql`: añade
 `perfil`, `apellidos`, `dni`, `email`, `notas`, `debe_cambiar_password` y la tabla `apoderado_concejo`. La columna
@@ -69,6 +80,12 @@ mesa: {codigo, concejo, colegio, localidad} | null, mesas: [{codigo, concejo, co
 | `GET /coordinacion/concejos` | `[{ine, nombre, circunscripcion, mesas}]` |
 | `GET /coordinacion/mesas?concejo=<ine>` | `[{codigo, concejo, colegio, localidad, asignadoA: [{id, usuario, nombre, apellidos}]}]` (sin `concejo`, todas; `asignadoA` solo interventores activos) |
 
+`PUT /coordinacion/usuarios/{id}/zonas {zonas: [id]}` (solo coordinación central): sustituye las zonas de un coordinador de zona
+(422 si no lo es; 404 si una zona no existe). `perfil` admite `COORDINADOR_ZONA` en el alta (solo central). `Usuario` lleva además
+`zonas: [{id, nombre}]` (vacío salvo en coordinadores de zona). `GET /coordinacion/usuarios` de un coordinador de zona solo
+devuelve interventores y apoderados con alguna mesa o concejo suyo; `concejo` de otra zona da 403. `GET /coordinacion/concejos` y
+`/coordinacion/mesas` se limitan igual. En la lista de coordinación central, por defecto, también salen los coordinadores de zona.
+
 Modificar, asignar o reenviar la contraseña de un usuario de coordinación responde 403. Un token que no sea de
 coordinación recibe 403 en todo `/coordinacion/**`.
 
@@ -76,4 +93,7 @@ coordinación recibe 403 en todo `/coordinacion/**`.
 
 `DatosPrueba` crea un apoderado por concejo (`a` + ine, p. ej. `a33044`) con `CLAVE_PRUEBA`, asignado a su concejo y
 sin obligación de cambiar la clave (los interventores `i0001`... llevan una mesa cada uno); en despliegues ya poblados crea al arrancar los que falten. `DatosDemo` (perfil
-`dev`) añade `pedro` / `clave-pedro`, apoderado de Oviedo y Gijón.
+`dev`) añade `pedro` / `clave-pedro`, apoderado de Oviedo y Gijón, y `zona-oviedo` / `clave-zona`, coordinador de la zona de Oviedo
+(JEZ-10). `DatosPrueba` crea además un coordinador de zona por Junta Electoral de Zona, `z01`..`z18` (`z` + número de la zona), con
+`CLAVE_PRUEBA`, y deja una de cada 50 mesas sin interventor asignado (el usuario `iNNNN` existe pero sin mesa) para que el semáforo
+de cobertura tenga ámbar; en despliegues ya poblados crea al arrancar los coordinadores que falten.

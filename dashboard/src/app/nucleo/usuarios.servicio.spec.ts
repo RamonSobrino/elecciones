@@ -173,3 +173,19 @@ describe('UsuariosServicio', () => {
     expect((await m)[0].codigo).toBe('M1');
   });
 });
+
+describe('UsuariosServicio: zonas del coordinador de zona', () => {
+  it('PUT /usuarios/{id}/zonas con {zonas}', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(withInterceptors([interceptorAutenticacion])), provideHttpClientTesting()] });
+    TestBed.inject(Sesion).iniciar('tok', 'Coordinación');
+    const http = TestBed.inject(HttpTestingController);
+    const s = TestBed.inject(UsuariosServicio);
+    const p = s.guardarZonas(7, [1, 4]);
+    const r = http.expectOne(`${URL}/usuarios/7/zonas`);
+    expect(r.request.method).toBe('PUT');
+    expect(r.request.body).toEqual({ zonas: [1, 4] });
+    r.flush(usuario(7, { perfil: 'COORDINADOR_ZONA', zonas: [{ id: 1, nombre: 'Gijón' }] }));
+    expect((await p).zonas).toHaveLength(1);
+    TestBed.inject(Sesion).cerrar();
+  });
+});

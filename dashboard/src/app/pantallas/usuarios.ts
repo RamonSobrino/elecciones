@@ -10,6 +10,7 @@ import {
   detalleMesa,
   resumenAsignacion,
 } from '../nucleo/usuarios';
+import { Sesion } from '../nucleo/sesion';
 import { UsuariosServicio } from '../nucleo/usuarios.servicio';
 import { UsuarioFicha } from './usuario-ficha';
 
@@ -37,6 +38,9 @@ import { UsuarioFicha } from './usuario-ficha';
             <option value="" [selected]="filtros().perfil === ''">Todos</option>
             <option value="INTERVENTOR" [selected]="filtros().perfil === 'INTERVENTOR'">Interventores</option>
             <option value="APODERADO" [selected]="filtros().perfil === 'APODERADO'">Apoderados</option>
+            @if (sesion.esCentral()) {
+              <option value="COORDINADOR_ZONA" [selected]="filtros().perfil === 'COORDINADOR_ZONA'">Coordinadores de zona</option>
+            }
           </select>
         </label>
         <label class="selector">
@@ -88,7 +92,7 @@ import { UsuarioFicha } from './usuario-ficha';
                     </button>
                   </td>
                   <td class="u-nombre">{{ nombre(u) }}</td>
-                  <td class="u-perfil"><span class="etiqueta perfil" [class.apoderado]="u.perfil === 'APODERADO'">{{ perfil(u) }}</span></td>
+                  <td class="u-perfil"><span class="etiqueta perfil" [class.apoderado]="u.perfil !== 'INTERVENTOR'">{{ perfil(u) }}</span></td>
                   <td class="u-tel">{{ u.telefono || '—' }}</td>
                   <td class="u-asig" [class.suave]="sinAsignar(u)">@if (u.perfil === 'INTERVENTOR' && u.mesas[0]; as m) {
                       <span class="edificio">{{ m.colegio }}</span>
@@ -119,6 +123,7 @@ import { UsuarioFicha } from './usuario-ficha';
 })
 export class Usuarios implements OnInit, OnDestroy {
   protected readonly usuarios = inject(UsuariosServicio);
+  protected readonly sesion = inject(Sesion);
   protected readonly filtros = this.usuarios.filtros;
   protected readonly pagina = this.usuarios.resultado;
   protected readonly ficha = signal<{ usuario: Usuario | null; abridor: HTMLElement | null } | null>(null);
@@ -160,6 +165,7 @@ export class Usuarios implements OnInit, OnDestroy {
     return TEXTO_ESTADO[estadoUsuario(u)];
   }
   protected sinAsignar(u: Usuario): boolean {
+    if (u.perfil === 'COORDINADOR_ZONA') return !u.zonas?.length;
     return u.perfil === 'APODERADO' ? !u.concejos.length : !u.mesas.length;
   }
 }

@@ -47,11 +47,14 @@ concejo sin candidaturas municipales, da 422.
 
 ```json
 {
-  "version": 1234,                     // max(envio.id) + max(acta_foto.id); cambia con cada envío o foto
+  "version": 1234,                     // suma de max(id) de envio, acta_foto, constitucion_mesa e incidencia_historial
+  "perfil": "COORDINACION",            // o COORDINADOR_ZONA (el panel llega ya filtrado a sus zonas)
   "generadoEn": "2026-05-24T21:03:00Z",
   "barreraConcejales": 5.0,            // barrera de los concejales (LOREG art. 180)
   "candidaturas": [{"siglas": "PSOE", "nombre": "PSOE", "orden": 1}],   // solo las AUTONÓMICAS
-  "asturias": { ...Bloque, "escanos": {"PSOE": 19, "PP": 17} },
+  "asturias": { ...Bloque, "escanos": {"PSOE": 19, "PP": 17} },   // "escanos" solo para coordinación central; ver "Zonas y jornada"
+  "resultados": {"escanos": {"PSOE": 19}},   // null para COORDINADOR_ZONA
+  "zonas": [ ... ],                    // ver "Zonas y jornada"
   "circunscripciones": [{
     "nombre": "Central", "escanosEnJuego": 34, "barrera": 3.0,
     ...Bloque,
@@ -104,6 +107,49 @@ La participación a una hora es `votantesHH / censoHH` (solo mesas que la han co
 `votosQueFaltan`: votos que necesitaría `siguiente` para quitarle el último escaño a `ultimoEscano`
 (con los votos de los demás fijos).
 
+### Zonas y jornada (migración V9)
+
+Detalle del diseño en `docs/zonas-y-jornada.md`. Claves añadidas al panel:
+
+```json
+{
+  "asturias": {
+    "constitucion": {"constituidas": 1, "noConstituidas": 0, "sinDato": 2},
+    "cobertura": {"verde": 2, "ambar": 0, "rojo": 1},
+    "incidencias": {"total": 3, "abiertas": 2, "abiertasAltas": 1,
+      "porEstado": {"ABIERTA": 1, "EN_GESTION": 1, "RESUELTA": 1},
+      "porGravedad": {"BAJA": 1, "MEDIA": 1, "ALTA": 1},
+      "abiertasPorGravedad": {"BAJA": 0, "MEDIA": 1, "ALTA": 1}},
+    "comparativa": {"eleccion": "Autonómicas 2023", "horas": [
+      {"hora": "12", "actual": 20.0, "referencia": 22.0, "diferencia": -2.0, "mesasInformadas": 1},
+      {"hora": "14"}, {"hora": "16"}, {"hora": "18"}, {"hora": "FINAL"}]}
+  },
+  "zonas": [{
+    "id": 10, "codigo": "JEZ-10", "nombre": "Oviedo", "orden": 10,
+    "...Bloque": "...", "constitucion": {}, "cobertura": {}, "incidencias": {}, "comparativa": {},
+    "concejos": [{"ine": "33044", "nombre": "Oviedo"}]
+  }]
+}
+```
+
+- Los cuatro bloques (`constitucion`, `cobertura`, `incidencias`, `comparativa`) aparecen en `asturias`, en cada
+  circunscripción, en cada concejo y en cada zona, y se suman por el ámbito visible.
+- `comparativa.horas` incluye 12, 14, 16, 18 y `FINAL`. El valor actual usa solo las mesas informadas; la referencia
+  suma solo los concejos con al menos una mesa informada y con dato de referencia (`null` si no hay). Porcentajes con
+  2 decimales.
+- Por mesa: `constitucion` (`CONSTITUIDA`, `NO_CONSTITUIDA`, `SIN_DATO`), `cobertura` (`VERDE`, `AMBAR`, `ROJO`),
+  `motivo` (texto), `incidenciasAbiertas` (las no `RESUELTA`) y `actas` con los 5 tipos.
+- Cobertura: VERDE = mesa constituida o interventor que ya ha entrado; ÁMBAR = interventor que no ha entrado o solo
+  apoderado; ROJO = nadie asignado. `ultimo_acceso` se actualiza en el login.
+- Coordinador de zona: el panel solo contiene sus zonas/concejos, `resultados` es `null`, `reparto` de las
+  circunscripciones es `null` y `asturias` no lleva `escanos`.
+
+Nuevos endpoints (todos filtrados por ámbito; 403 «Fuera de tu zona» si se pide algo ajeno):
+`GET/POST /coordinacion/zonas`, `PUT/DELETE /coordinacion/zonas/{id}`, `PUT /coordinacion/zonas/{id}/concejos`,
+`POST /coordinacion/zonas/restablecer` (solo central), `GET /coordinacion/incidencias`,
+`PUT /coordinacion/incidencias/{id}`, `GET /coordinacion/cobertura`, `GET /coordinacion/documentos`,
+`PUT /usuarios/{id}/zonas`. Para el móvil: `POST /constitucion`, `POST /incidencias`, `GET /mis-incidencias`.
+
 ### Cálculo por ayuntamientos
 
 `repartoConcejales` **ya no es una proyección**: sale del escrutinio municipal real del concejo (`municipal.votos` y
@@ -123,13 +169,15 @@ Con la cabecera `Authorization` (el navegador usa `fetch` con stream, no `EventS
 y un comentario `: ping` cada 20 s. El cliente vuelve a pedir `/coordinacion/panel` al recibir una versión nueva.
 
 El panel se calcula en segundo plano (como mucho cada `interventores.panel.intervalo-ms`, 2000 por defecto, y solo si
-cambió `max(envio.id)`) y las peticiones reciben el último calculado. El servidor anuncia la versión del panel ya
+cambió la versión, un login nuevo o una edición de zonas/usuarios; estos dos últimos recalculan sin cambiar la
+`version` anunciada; la vista por ámbito se cachea por versión) y las peticiones reciben el último calculado. El servidor anuncia la versión del panel ya
 calculado, así que un cliente nunca pide un panel más viejo que la versión anunciada. Funciona igual con varias
 instancias (cada una calcula el suyo). Ver `docs/rendimiento.md`.
 
 ### Ya existente
 
-- `GET /coordinacion/mesas-pendientes?tipo=PARTICIPACION_12|PARTICIPACION_14|PARTICIPACION_16|PARTICIPACION_18|ESCRUTINIO|ESCRUTINIO_MUNICIPAL`:
+- `GET /coordinacion/mesas-pendientes?tipo=PARTICIPACION_12|PARTICIPACION_14|PARTICIPACION_16|PARTICIPACION_18|ESCRUTINIO|ESCRUTINIO_MUNICIPAL|CONSTITUCION`
+  (el parámetro es texto; filtrado por el ámbito del usuario):
   mesas sin dato (con `codigo`, `concejo`, `colegio`, `localidad`) y los contactos de cada una
   (`interventores: [{nombre, telefono, perfil}]`): primero sus interventores y después los apoderados de su concejo
   (`perfil` = `INTERVENTOR` o `APODERADO`; `nombre` incluye los apellidos). Solo usuarios activos.
@@ -139,15 +187,17 @@ instancias (cada una calcula el suyo). Ver `docs/rendimiento.md`.
   `datosCoordinacion`: `{"<TIPO>": {votantes, votosBlancos, votosNulos, votosCandidaturas: {siglas: n}}}` con los
   valores que puso coordinación (`{}` si ninguno). La raíz lleva además `perfil` y `concejos` (`[{ine, nombre}]`, solo
   para apoderados): un apoderado recibe todas las mesas de sus concejos. Ver `docs/usuarios.md`.
-- `GET /resultados`: cada mesa lleva `participacion12`, `participacion14`, `participacion16` y `participacion18`,
+- `GET /resultados` (solo coordinación central; un coordinador de zona recibe 403): cada mesa lleva `participacion12`, `participacion14`, `participacion16` y `participacion18`,
   `votantesEscrutinio` y `votantesEscrutinioMunicipal`. Los totales y escaños son los autonómicos.
 
 ### Fotos de las actas
 
 Ver `docs/actas.md`. Para el panel:
 
-- `GET /coordinacion/panel`: cada mesa lleva `"actas": {"ESCRUTINIO": n, "ESCRUTINIO_MUNICIPAL": m}` (0 si no hay
-  fotos). `version` = `max(envio.id) + max(acta_foto.id)`.
+- `GET /coordinacion/panel`: cada mesa lleva `"actas": {"ESCRUTINIO": n, "ESCRUTINIO_MUNICIPAL": m, "CONSTITUCION": c,
+  "INCIDENCIA": i, "OTRO": o}` (0 si no hay fotos). `version` = suma de `max(id)` de `envio`, `acta_foto`,
+  `constitucion_mesa` e `incidencia_historial`.
+- `GET /coordinacion/documentos` (paginado, con filtros) y `POST /documentos`: ver `docs/actas.md`.
 - `GET /coordinacion/actas?mesa=<codigo>` -> `[{id, mesa, tipo, usuario, nombre, perfil, bytes, contentType,
   creadaEnMovil, recibidaEn}]`, por tipo y `recibidaEn`.
 - `GET /coordinacion/actas/{id}/imagen` -> los bytes con su `Content-Type` (`Cache-Control: private, max-age=3600`).

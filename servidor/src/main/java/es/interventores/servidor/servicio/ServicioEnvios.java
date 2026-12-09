@@ -17,10 +17,12 @@ public class ServicioEnvios {
     private final CacheCandidaturas candidaturas;
     private final ValidadorEnvio validador;
     private final InterventorRepository interventores;
+    private final ServicioAmbito ambitos;
 
     public ServicioEnvios(EnvioRepository envios, MesaRepository mesas, CacheCandidaturas candidaturas,
-                          ValidadorEnvio validador, InterventorRepository interventores) {
+                          ValidadorEnvio validador, InterventorRepository interventores, ServicioAmbito ambitos) {
         this.interventores = interventores;
+        this.ambitos = ambitos;
         this.envios = envios;
         this.mesas = mesas;
         this.candidaturas = candidaturas;
@@ -78,10 +80,15 @@ public class ServicioEnvios {
 
     /**
      * Permisos sobre una mesa (con un exists, sin cargar las colecciones del usuario): coordinación, cualquiera;
-     * el interventor, su mesa asignada; el apoderado, el concejo de la mesa entre los suyos. Lo usan también las
-     * fotos de actas.
+     * el interventor, su mesa asignada; el apoderado, el concejo de la mesa entre los suyos; el coordinador de zona,
+     * las mesas de sus zonas (403 "Fuera de tu zona" si no). Lo usan también los documentos, la constitución y las
+     * incidencias.
      */
     public void comprobarPermiso(Interventor yo, Mesa mesa) {
+        if (yo.isCoordinadorZona()) {
+            ambitos.de(yo).exigirMesa(mesa);
+            return;
+        }
         if (yo.isCoordinacion()) return;
         if (yo.getPerfil() == Perfil.APODERADO) {
             if (!interventores.tieneConcejo(yo.getId(), mesa.getConcejo())) {

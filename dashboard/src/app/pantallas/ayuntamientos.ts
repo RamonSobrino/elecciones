@@ -1,5 +1,6 @@
 import { Component, computed, input, signal } from '@angular/core';
-import { Candidatura, Circunscripcion } from '../modelo';
+import { Candidatura, Circunscripcion, Comparativa } from '../modelo';
+import { ComparativaTabla } from './comparativa';
 import {
   CriterioResumen,
   Ficha,
@@ -8,11 +9,13 @@ import {
   ordenarResumen,
   resumenConcejos,
 } from '../nucleo/ayuntamientos';
+import { resumenDiferencia } from '../nucleo/jornada';
 import { formatoNumero, formatoPorcentaje, normalizar } from '../nucleo/calculos';
 import { colorCandidatura } from '../nucleo/colores';
 
 @Component({
   selector: 'app-ayuntamientos',
+  imports: [ComparativaTabla],
   template: `
     <section class="tarjeta">
       <div class="herramientas">
@@ -63,6 +66,13 @@ import { colorCandidatura } from '../nucleo/colores';
             </div>
           }
         </div>
+
+        @if (comparativaDe(f); as cmp) {
+          <details class="autonomico" open>
+            <summary>Participación frente a {{ cmp.eleccion }}@if (resumenDif(cmp); as r) { <span class="suave"> · {{ r }}</span> }</summary>
+            <app-comparativa [comparativa]="cmp" />
+          </details>
+        }
 
         @if (f.reparto) {
           <div class="fichas" [attr.aria-label]="'Concejales de ' + f.nombre">
@@ -216,6 +226,11 @@ export class Ayuntamientos {
     const clave = this.elegido();
     return clave ? fichaConcejo(this.circunscripciones(), this.candidaturas(), clave, this.barrera()) : null;
   });
+
+  protected comparativaDe(f: Ficha): Comparativa | null {
+    return concejosPlanos(this.circunscripciones()).find((x) => x.clave === f.clave)?.concejo.comparativa ?? null;
+  }
+  protected resumenDif = resumenDiferencia;
 
   protected pct(n: number): string { return formatoPorcentaje(n); }
   protected num(n: number): string { return formatoNumero(n); }

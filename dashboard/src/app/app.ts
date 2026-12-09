@@ -11,25 +11,29 @@ import { Entrada } from './pantallas/entrada';
 import { Hemiciclo } from './pantallas/hemiciclo';
 import { Pendientes } from './pantallas/pendientes';
 import { Usuarios } from './pantallas/usuarios';
+import { Documentos } from './pantallas/documentos';
+import { Incidencias } from './pantallas/incidencias';
+import { Jornada } from './pantallas/jornada';
+import { ResumenZona } from './pantallas/resumen-zona';
+import { ZonasPantalla } from './pantallas/zonas';
+import { resumenIncidencias } from './nucleo/jornada';
 import { Resultados } from './pantallas/resultados';
 import { Tarjetas } from './pantallas/tarjetas';
 
-type Seccion = 'resultados' | 'mesas' | 'ayuntamientos' | 'pendientes' | 'usuarios';
+type Seccion = 'jornada' | 'resultados' | 'mesas' | 'ayuntamientos' | 'pendientes' | 'incidencias' | 'documentos' | 'zonas' | 'usuarios';
 
 @Component({
   selector: 'app-root',
-  imports: [Entrada, Cabecera, Hemiciclo, Tarjetas, Resultados, Arbol, Ayuntamientos, Pendientes, Usuarios, Edicion, ActasVisor],
+  imports: [Entrada, Cabecera, Hemiciclo, Tarjetas, Resultados, Arbol, Ayuntamientos, Pendientes, Usuarios, Edicion, ActasVisor, Jornada, Incidencias, Documentos, ZonasPantalla, ResumenZona],
   template: `
     @if (!sesion.activa()) {
       <app-entrada />
     } @else {
       <app-cabecera (salir)="sesion.cerrar()" />
       <nav class="pestanas" role="tablist">
-        <button type="button" role="tab" [attr.aria-selected]="seccion() === 'resultados'" [class.activa]="seccion() === 'resultados'" (click)="seccion.set('resultados')">Resultados</button>
-        <button type="button" role="tab" [attr.aria-selected]="seccion() === 'mesas'" [class.activa]="seccion() === 'mesas'" (click)="seccion.set('mesas')">Mesas</button>
-        <button type="button" role="tab" [attr.aria-selected]="seccion() === 'ayuntamientos'" [class.activa]="seccion() === 'ayuntamientos'" (click)="seccion.set('ayuntamientos')">Ayuntamientos</button>
-        <button type="button" role="tab" [attr.aria-selected]="seccion() === 'pendientes'" [class.activa]="seccion() === 'pendientes'" (click)="seccion.set('pendientes')">Pendientes</button>
-        <button type="button" role="tab" [attr.aria-selected]="seccion() === 'usuarios'" [class.activa]="seccion() === 'usuarios'" (click)="seccion.set('usuarios')">Usuarios</button>
+        @for (t of pestanas(); track t.id) {
+          <button type="button" role="tab" [attr.aria-selected]="seccion() === t.id" [class.activa]="seccion() === t.id" (click)="seccion.set(t.id)">{{ t.texto }}</button>
+        }
       </nav>
       <main class="contenido">
         @if (panel.errorCarga()) {
@@ -37,14 +41,27 @@ type Seccion = 'resultados' | 'mesas' | 'ayuntamientos' | 'pendientes' | 'usuari
         }
         @if (seccion() === 'usuarios') {
           <app-usuarios />
+        } @else if (seccion() === 'incidencias') {
+          <app-incidencias />
+        } @else if (seccion() === 'documentos') {
+          <app-documentos />
+        } @else if (seccion() === 'zonas' && sesion.esCentral()) {
+          <app-zonas />
         } @else if (panel.panel(); as p) {
           @switch (seccion()) {
+            @case ('jornada') {
+              <app-jornada />
+            }
             @case ('resultados') {
-              <div class="rejilla-principal">
-                <app-hemiciclo [candidaturas]="p.candidaturas" [escanosPorSiglas]="p.asturias.escanos" [porcentajes]="porcentajes()" />
-                <app-resultados [asturias]="p.asturias" [candidaturas]="p.candidaturas" />
-              </div>
-              <app-tarjetas [circunscripciones]="p.circunscripciones" [candidaturas]="p.candidaturas" />
+              @if (p.resultados === null) {
+                <app-resumen-zona [asturias]="p.asturias" [circunscripciones]="p.circunscripciones" />
+              } @else {
+                <div class="rejilla-principal">
+                  <app-hemiciclo [candidaturas]="p.candidaturas" [escanosPorSiglas]="p.asturias.escanos" [porcentajes]="porcentajes()" />
+                  <app-resultados [asturias]="p.asturias" [candidaturas]="p.candidaturas" />
+                </div>
+                <app-tarjetas [circunscripciones]="p.circunscripciones" [candidaturas]="p.candidaturas" />
+              }
             }
             @case ('mesas') {
               <app-arbol [circunscripciones]="p.circunscripciones" [candidaturas]="p.candidaturas" />
@@ -70,7 +87,24 @@ type Seccion = 'resultados' | 'mesas' | 'ayuntamientos' | 'pendientes' | 'usuari
 export class App {
   protected readonly sesion = inject(Sesion);
   protected readonly panel = inject(PanelServicio);
-  protected readonly seccion = signal<Seccion>('resultados');
+  protected readonly seccion = signal<Seccion>('jornada');
+
+  /** Pestañas visibles: Zonas solo para coordinación central; Incidencias lleva el número de abiertas. */
+  protected readonly pestanas = computed<{ id: Seccion; texto: string }[]>(() => {
+    const abiertas = resumenIncidencias(this.panel.panel()?.asturias.incidencias).sinResolver;
+    const todas: { id: Seccion; texto: string }[] = [
+      { id: 'jornada', texto: 'Jornada' },
+      { id: 'resultados', texto: 'Resultados' },
+      { id: 'mesas', texto: 'Mesas' },
+      { id: 'ayuntamientos', texto: 'Ayuntamientos' },
+      { id: 'pendientes', texto: 'Pendientes' },
+      { id: 'incidencias', texto: abiertas > 0 ? `Incidencias (${abiertas})` : 'Incidencias' },
+      { id: 'documentos', texto: 'Documentos' },
+      { id: 'zonas', texto: 'Zonas' },
+      { id: 'usuarios', texto: 'Usuarios' },
+    ];
+    return this.sesion.esCentral() ? todas : todas.filter((t) => t.id !== 'zonas');
+  });
 
   protected readonly porcentajes = computed(() => {
     const p = this.panel.panel();

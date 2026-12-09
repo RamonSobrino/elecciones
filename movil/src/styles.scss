@@ -88,3 +88,6 @@ input:focus, textarea:focus { outline: 3px solid var(--primario); }
 .chip-enviado { border-color: var(--ok); background: var(--ok); color: #fff; }
 .chip-rechazado { border-color: var(--error); color: var(--error); }
 .chip-bloqueado { border-color: var(--primario); color: var(--primario); }
+
+/* Tarjetas anidadas (fotos dentro de constitución, incidencias y otros documentos) */
+.tarjeta .tarjeta { background: transparent; border: 0; border-top: 1px solid #c4cad3; border-radius: 0; padding: 8px 0 0; margin: 12px 0 0; }

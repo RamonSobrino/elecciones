@@ -17,6 +17,8 @@ import {
   validarDatos,
 } from '../nucleo/usuarios';
 import { UsuariosServicio } from '../nucleo/usuarios.servicio';
+import { Sesion } from '../nucleo/sesion';
+import { ZonasServicio } from '../nucleo/zonas.servicio';
 
 interface Clave {
   valor: string;
@@ -109,6 +111,9 @@ const normalizar = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, 
                 <legend>Perfil</legend>
                 <label><input type="radio" name="perfil" value="INTERVENTOR" [checked]="datos().perfil === 'INTERVENTOR'" (change)="cambiarPerfil('INTERVENTOR')" /> Interventor <small class="suave">(una mesa)</small></label>
                 <label><input type="radio" name="perfil" value="APODERADO" [checked]="datos().perfil === 'APODERADO'" (change)="cambiarPerfil('APODERADO')" /> Apoderado <small class="suave">(todas las mesas de sus concejos)</small></label>
+                @if (sesion.esCentral()) {
+                  <label><input type="radio" name="perfil" value="COORDINADOR_ZONA" [checked]="datos().perfil === 'COORDINADOR_ZONA'" (change)="cambiarPerfil('COORDINADOR_ZONA')" /> Coordinador de zona <small class="suave">(todas las mesas de sus zonas)</small></label>
+                }
               </fieldset>
             }
             <div class="campos">
@@ -256,9 +261,33 @@ const normalizar = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, 
                 </button>
               </div>
             </section>
+          } @else if (u.perfil === 'COORDINADOR_ZONA' && sesion.esCentral()) {
+            <section class="asignacion" aria-labelledby="asig-zonas">
+              <h3 id="asig-zonas">Zonas asignadas <span class="insignia">{{ seleccionZonas().size }} de {{ zonasServicio.zonas().length }}</span></h3>
+              <p class="suave">Verá y gestionará solo las mesas de los concejos de estas zonas.</p>
+              <ul class="lista-seleccion rejilla" aria-label="Zonas">
+                @for (z of zonasServicio.zonas(); track z.id) {
+                  <li>
+                    <label class="opcion" [class.marcada]="seleccionZonas().has(z.id)">
+                      <input type="checkbox" [checked]="seleccionZonas().has(z.id)" (change)="alternarZona(z.id)" [disabled]="ocupadoAsig()" />
+                      <span class="opcion-texto">{{ z.nombre }} <small class="suave">{{ z.mesas }} mesas</small></span>
+                    </label>
+                  </li>
+                } @empty {
+                  <li class="suave vacio-texto">No hay zonas definidas.</li>
+                }
+              </ul>
+              @if (errorAsig(); as e) { <p class="error" role="alert">{{ e }}</p> }
+              @if (avisoAsig(); as a) { <p class="ok-texto" role="status">{{ a }}</p> }
+              <div class="acciones">
+                <button type="button" class="boton primario" (click)="guardarZonas()" [disabled]="ocupadoAsig()">
+                  {{ ocupadoAsig() ? 'Guardando…' : 'Guardar zonas' }}
+                </button>
+              </div>
+            </section>
           }
         } @else {
-          <p class="suave">Al crear el usuario podrás asignarle {{ datos().perfil === 'APODERADO' ? 'concejos' : 'mesas' }}.</p>
+          <p class="suave">Al crear el usuario podrás asignarle {{ datos().perfil === 'APODERADO' ? 'concejos' : datos().perfil === 'COORDINADOR_ZONA' ? 'zonas' : 'mesas' }}.</p>
         }
       </div>
     </div>
@@ -271,6 +300,8 @@ export class UsuarioFicha implements OnInit, OnDestroy {
   readonly cerrar = output<void>();
 
   protected readonly usuarios = inject(UsuariosServicio);
+  protected readonly sesion = inject(Sesion);
+  protected readonly zonasServicio = inject(ZonasServicio);
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly actual = signal<Usuario | null>(null);
@@ -298,6 +329,7 @@ export class UsuarioFicha implements OnInit, OnDestroy {
   protected readonly filtroMesas = signal('');
   protected readonly seleccionConcejos = signal<ReadonlySet<string>>(new Set());
   protected readonly filtroConcejos = signal('');
+  protected readonly seleccionZonas = signal<ReadonlySet<number>>(new Set());
 
   protected readonly errores = computed(() => validarDatos(this.datos(), !this.actual()));
   protected readonly nombreTitulo = computed(() => nombreCompleto(this.actual() ?? { nombre: '', apellidos: '' }) || this.actual()?.usuario || '');
@@ -326,6 +358,7 @@ export class UsuarioFicha implements OnInit, OnDestroy {
     document.body.classList.add('con-dialogo');
     this.abrirUsuario(this.usuario());
     void this.usuarios.cargarConcejos();
+    if (this.sesion.esCentral()) void this.zonasServicio.cargarSiHaceFalta();
     this.enfocar();
   }
 
@@ -344,16 +377,17 @@ export class UsuarioFicha implements OnInit, OnDestroy {
     this.avisoDatos.set(null);
   }
 
-  protected cambiarPerfil(p: 'INTERVENTOR' | 'APODERADO'): void {
+  protected cambiarPerfil(p: DatosNuevo['perfil']): void {
     this.datos.update((d) => ({ ...d, perfil: p }));
   }
 
   private abrirUsuario(u: Usuario | null): void {
     this.actual.set(u);
     if (u) {
-      this.datos.set({ ...datosVacios(), ...datosDe(u), usuario: u.usuario, perfil: u.perfil === 'APODERADO' ? 'APODERADO' : 'INTERVENTOR' });
+      this.datos.set({ ...datosVacios(), ...datosDe(u), usuario: u.usuario, perfil: u.perfil === 'APODERADO' || u.perfil === 'COORDINADOR_ZONA' ? u.perfil : 'INTERVENTOR' });
       this.activo.set(u.activo);
       this.seleccionConcejos.set(new Set(u.concejos.map((c) => c.ine)));
+      this.seleccionZonas.set(new Set((u.zonas ?? []).map((z) => z.id)));
     }
   }
 
@@ -531,6 +565,21 @@ export class UsuarioFicha implements OnInit, OnDestroy {
 
   protected async guardarConcejos(): Promise<void> {
     await this.guardarAsignacion((id) => this.usuarios.guardarConcejos(id, [...this.seleccionConcejos()].sort()), 'Concejos guardados.');
+  }
+
+  // --- Zonas (coordinador de zona) ---
+
+  protected alternarZona(id: number): void {
+    this.avisoAsig.set(null);
+    this.seleccionZonas.update((s) => {
+      const n = new Set(s);
+      if (!n.delete(id)) n.add(id);
+      return n;
+    });
+  }
+
+  protected async guardarZonas(): Promise<void> {
+    await this.guardarAsignacion((id) => this.usuarios.guardarZonas(id, [...this.seleccionZonas()].sort((a, b) => a - b)), 'Zonas guardadas.');
   }
 
   private async guardarAsignacion(operacion: (id: number) => Promise<Usuario>, aviso: string): Promise<void> {

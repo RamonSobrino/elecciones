@@ -119,6 +119,13 @@ export class UsuariosServicio {
     return u;
   }
 
+  /** Asigna las zonas de un coordinador de zona (solo coordinación central). */
+  async guardarZonas(id: number, zonas: number[]): Promise<Usuario> {
+    const u = await firstValueFrom(this.http.put<Usuario>(`${base()}/usuarios/${id}/zonas`, { zonas }));
+    this.reemplazar(u);
+    return u;
+  }
+
   /** Genera una clave temporal nueva; solo se devuelve aquí. */
   async reenviarPassword(id: number): Promise<string> {
     const r = await firstValueFrom(this.http.post<{ passwordTemporal: string }>(`${base()}/usuarios/${id}/reenviar-password`, {}));

@@ -277,7 +277,7 @@ describe('Mi mesa', () => {
     f.detectChanges();
     const el: HTMLElement = f.nativeElement;
     expect(el.querySelector('h1')!.textContent).toBe('Mi mesa');
-    expect(el.querySelectorAll('section.tarjeta').length).toBe(1);
+    expect([...el.querySelectorAll('h2')].filter((h) => h.textContent?.startsWith('Mesa ')).length).toBe(1);
     expect(el.querySelector('a.volver')).toBeNull();
     expect(el.textContent).toContain('Interventor');
   });
@@ -289,7 +289,7 @@ describe('Mi mesa', () => {
     f.detectChanges();
     const el: HTMLElement = f.nativeElement;
     expect(el.querySelector('h1')!.textContent).toBe('Mesa 33044-002-A');
-    expect(el.querySelectorAll('section.tarjeta').length).toBe(1);
+    expect([...el.querySelectorAll('h2')].filter((h) => h.textContent?.startsWith('Mesa ')).length).toBe(1);
     expect(el.querySelector('a.volver')!.getAttribute('href')).toBe('/concejos/33044');
     expect(el.textContent).toContain('Apoderado');
     const enviar = Array.from(el.querySelectorAll('a.boton')).map((a) => a.getAttribute('href'));

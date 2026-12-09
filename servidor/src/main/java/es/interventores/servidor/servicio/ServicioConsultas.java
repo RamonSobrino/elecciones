@@ -14,10 +14,12 @@ public class ServicioConsultas {
     private final MesaRepository mesas;
     private final EnvioRepository envios;
     private final ActaFotoRepository actas;
+    private final ConstitucionMesaRepository constituciones;
 
     public ServicioConsultas(InterventorRepository interventores, CandidaturaRepository candidaturas,
                              MesaRepository mesas, EnvioRepository envios,
-                             ActaFotoRepository actas) {
+                             ActaFotoRepository actas, ConstitucionMesaRepository constituciones) {
+        this.constituciones = constituciones;
         this.interventores = interventores;
         this.candidaturas = candidaturas;
         this.mesas = mesas;
@@ -55,9 +57,15 @@ public class ServicioConsultas {
             fijados.computeIfAbsent(e.mesaId(), k -> new EnumMap<>(TipoEnvio.class)).put(e.tipo(), e);
         }
         // Fotos de actas que ya subió este usuario, por mesa y tipo: una consulta de conjunto.
-        Map<Long, Map<TipoEnvio, Long>> fotos = new HashMap<>();
+        Map<Long, Map<TipoDocumento, Long>> fotos = new HashMap<>();
         for (Object[] f : actas.contarDeUsuario(yo.getId())) {
-            fotos.computeIfAbsent((Long) f[0], k -> new EnumMap<>(TipoEnvio.class)).put((TipoEnvio) f[1], (Long) f[2]);
+            fotos.computeIfAbsent((Long) f[0], k -> new EnumMap<>(TipoDocumento.class)).put((TipoDocumento) f[1], (Long) f[2]);
+        }
+        // Constitución vigente de mis mesas: una consulta de conjunto.
+        Map<Long, ConstitucionMesa> constitucion = new HashMap<>();
+        List<Long> idsMesas = susMesas.stream().map(Mesa::getId).toList();
+        if (!idsMesas.isEmpty()) {
+            for (ConstitucionMesa c : constituciones.vigentesDe(idsMesas)) constitucion.put(c.getMesa().getId(), c);
         }
         List<MesaSalida> lista = susMesas.stream()
                 .sorted(Comparator.comparing(Mesa::getCodigo))
@@ -66,7 +74,8 @@ public class ServicioConsultas {
                         municipales.getOrDefault(m.getConcejo(), List.of()),
                         fijados.getOrDefault(m.getId(), Map.of()).keySet().stream().map(Enum::name).toList(),
                         datosCoordinacion(fijados.getOrDefault(m.getId(), Map.of())),
-                        contadorActas(fotos.getOrDefault(m.getId(), Map.of()))))
+                        contadorActas(fotos.getOrDefault(m.getId(), Map.of())),
+                        constitucionSalida(constitucion.get(m.getId()))))
                 .toList();
         List<CandidaturaSalida> cands = candidaturas.autonomicas().stream()
                 .map(c -> new CandidaturaSalida(c.getSiglas(), c.getNombre(), c.getOrden()))
@@ -74,12 +83,17 @@ public class ServicioConsultas {
         return new MisMesasSalida(yo.getPerfil(), concejosApoderado, lista, cands);
     }
 
-    /** {@code {"ESCRUTINIO": n, "ESCRUTINIO_MUNICIPAL": m}} (0 si no hay fotos). */
-    private static Map<String, Integer> contadorActas(Map<TipoEnvio, Long> fotos) {
+    /** Un contador por tipo de documento (ESCRUTINIO, ESCRUTINIO_MUNICIPAL, CONSTITUCION, INCIDENCIA, OTRO); 0 si no hay. */
+    private static Map<String, Integer> contadorActas(Map<TipoDocumento, Long> fotos) {
         Map<String, Integer> r = new LinkedHashMap<>();
-        r.put(TipoEnvio.ESCRUTINIO.name(), fotos.getOrDefault(TipoEnvio.ESCRUTINIO, 0L).intValue());
-        r.put(TipoEnvio.ESCRUTINIO_MUNICIPAL.name(), fotos.getOrDefault(TipoEnvio.ESCRUTINIO_MUNICIPAL, 0L).intValue());
+        for (TipoDocumento t : TipoDocumento.values()) r.put(t.name(), fotos.getOrDefault(t, 0L).intValue());
         return r;
+    }
+
+    private static ConstitucionSalida constitucionSalida(ConstitucionMesa c) {
+        if (c == null) return null;
+        return new ConstitucionSalida(c.isConstituida(), c.getHora() == null ? null : c.getHora().format(ServicioConstitucion.HORA),
+                c.getObservaciones(), c.isCoordinacion());
     }
 
     private static Map<String, DatoCoordinacion> datosCoordinacion(Map<TipoEnvio, EnvioVigente> fijados) {
@@ -89,8 +103,23 @@ public class ServicioConsultas {
         return r;
     }
 
+    /** Tipo de la lista de pendientes: los datos de un envío más la constitución de la mesa. */
+    public static final String TIPO_CONSTITUCION = "CONSTITUCION";
+
     @Transactional(readOnly = true)
-    public List<MesaPendiente> mesasPendientes(TipoEnvio tipo) {
+    public List<MesaPendiente> mesasPendientes(String tipoTexto, AmbitoCoordinacion ambito) {
+        TipoEnvio tipo = null;
+        if (!TIPO_CONSTITUCION.equals(tipoTexto)) {
+            try {
+                tipo = TipoEnvio.valueOf(tipoTexto);
+            } catch (IllegalArgumentException | NullPointerException e) {
+                throw new ErrorDeDatos(org.springframework.http.HttpStatus.BAD_REQUEST,
+                        "El tipo debe ser PARTICIPACION_12, PARTICIPACION_14, PARTICIPACION_16, PARTICIPACION_18, "
+                                + "ESCRUTINIO, ESCRUTINIO_MUNICIPAL o CONSTITUCION.");
+            }
+        }
+        // Mesas que ya tienen el dato (una consulta de conjunto en vez de una por mesa).
+        Set<Long> conDato = new HashSet<>(tipo == null ? constituciones.mesasConDato() : envios.mesasConDato(tipo));
         // Contactos en dos consultas de conjunto: interventores por mesa y apoderados por concejo.
         Map<Long, List<Interventor>> interventoresPorMesa = new HashMap<>();
         for (Object[] f : interventores.activosPorMesa()) {
@@ -100,8 +129,10 @@ public class ServicioConsultas {
         for (Object[] f : interventores.apoderadosActivosPorConcejo()) {
             apoderadosPorConcejo.computeIfAbsent((String) f[0], k -> new ArrayList<>()).add((Interventor) f[1]);
         }
-        return mesas.findAll().stream()
-                .filter(m -> envios.ultimaVersion(m, tipo) == 0)
+        List<Mesa> candidatas = ambito.todas() ? mesas.findAll()
+                : ambito.concejoNombres().isEmpty() ? List.<Mesa>of() : mesas.deConcejos(ambito.concejoNombres());
+        return candidatas.stream()
+                .filter(m -> !conDato.contains(m.getId()))
                 .sorted(Comparator.comparing(Mesa::getCodigo))
                 .map(m -> {
                     List<Interventor> contactos = new ArrayList<>(interventoresPorMesa.getOrDefault(m.getId(), List.of()));
