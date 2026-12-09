@@ -8,7 +8,7 @@
 - Git allí como root con `git -c safe.directory='*' ...` y después `chown -R rsobrino` sobre el repo.
 - Puertos: 8099 (web de la app, `/api` y `/descargas` con `interventores-prueba.apk`) y 8100 (panel de coordinación).
 - Claves en `despliegue/prueba/.env` (ignorado por git; nunca escribirlas en el repo).
-- No borrar el volumen de PostgreSQL sin OK explícito de Ramon (`docker compose down -v` lo borra). Tras simular, vaciar solo `envio_voto`, `envio` y `envio_estado`.
+- No borrar el volumen de PostgreSQL sin OK explícito de Ramon (`docker compose down -v` lo borra). Tras simular, borrar solo los datos de simulación: `envio_voto`, `envio`, `envio_estado`, `acta_foto`, `incidencia_historial`, `incidencia` y `constitucion_mesa`, y los ficheros de `/datos/actas` (decidido por Ramon el 2026-12-09).
 
 ## Túnel Cloudflare
 `cloudflared` en server-chino, gestionado desde el panel de Cloudflare; solo Ramon añade hostnames.
