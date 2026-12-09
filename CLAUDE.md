@@ -60,5 +60,6 @@ Usuarios dev: `coordinacion`/`cambiar-esto`, `ana`/`clave-ana`, `luis`/`clave-lu
 - `docs/usuarios.md`: perfiles, apoderados, contraseñas y API de gestión.
 - `docs/rendimiento.md`: ajustes, regla de escalado y medidas.
 - `docs/costes-nube.md`: estimación de costes en AWS y Azure (alta disponibilidad solo unos días por elección y por pruebas).
+- `docs/costes-proyecto.md` y `docs/propuesta-precios.md`: costes totales de Ramon y propuesta de precios (internos, fuera del material comercial).
 - `docs/capturas/`: capturas del dashboard con la simulación completa.
 - READMEs: `README.md`, `servidor/README.md` (API, validaciones, Kafka), `movil/README.md`, `despliegue/prueba/README.md`.
