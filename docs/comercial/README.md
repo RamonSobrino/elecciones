@@ -8,7 +8,7 @@
 | `imagenes/` | Recortes de `docs/capturas/` (simulación con datos aleatorios) |
 | `generador/` | Scripts que generan los ficheros |
 
-Antes de enviarlos, rellenar el contacto (`[completar]`) y las condiciones.
+Contacto para consultas: Ramon Sobrino Llorca. Las condiciones y precios siguen "a consultar".
 
 ## Regenerar
 

@@ -325,7 +325,7 @@ const s11 = [
       shading: { type: ShadingType.CLEAR, fill: NOCHE, color: 'auto' }, margins: { top: 240, bottom: 240, left: 300, right: 300 },
       children: [
         new Paragraph({ spacing: { after: 100 }, children: [run('Condiciones y precios: a consultar.', { bold: true, size: 26, color: 'FFFFFF' })] }),
-        new Paragraph({ spacing: { after: 0 }, children: [run('Contacto: [completar]', { size: 24, color: 'FFFFFF' })] }),
+        new Paragraph({ spacing: { after: 0 }, children: [run('Contacto: ', { bold: true, size: 22, color: 'FFFFFF' }), run('Ramon Sobrino Llorca · ramonsobrinollorca@gmail.com · 676 533 630', { size: 22, color: 'FFFFFF' })] }),
       ],
     })] })],
   }),
