@@ -29,7 +29,7 @@ import { Sesion } from '../nucleo/sesion';
             <div class="indicador">
               <span class="indicador-nombre">Participación vs {{ c.eleccion }}</span>
               <strong class="indicador-valor dif" [class]="'dif ' + c.clase"><span aria-hidden="true">{{ c.flecha }}</span> {{ c.texto }}</strong>
-              <span class="indicador-detalle">a las {{ c.hora }}, mismas mesas y concejos</span>
+              <span class="indicador-detalle">{{ c.hora.toUpperCase() === 'FINAL' ? 'al cierre' : 'a las ' + c.hora }}, mismas mesas y concejos</span>
             </div>
           }
           <div class="participaciones">

@@ -134,6 +134,7 @@ interface Archivo {
     .mini { font: inherit; font-weight: 700; min-height: 44px; padding: 6px 12px; border: 2px solid var(--primario); border-radius: 8px; background: #fff; color: var(--primario); }
     h3 { margin: 20px 0 0; font-size: 1.1rem; }
     .incidencia { background: #fff; border: 2px solid var(--borde); border-radius: 10px; padding: 10px; margin: 10px 0; overflow-wrap: anywhere; }
+    .incidencia .estado { white-space: nowrap; }
     .nota { background: #e4efff; border-left: 6px solid var(--primario); padding: 8px 10px; border-radius: 6px; margin: 6px 0 0; }
   `,
 })

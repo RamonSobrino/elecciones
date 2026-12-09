@@ -82,10 +82,10 @@ def repartir(total, pesos):
 
 # Porcentaje del censo que ha votado a cada hora (rangos que crecen con la hora); el escrutinio ronda el 58 %.
 PARTICIPACION = {
-    "participacion12": (12, (0.09, 0.15)),
-    "participacion14": (14, (0.18, 0.26)),
-    "participacion16": (16, (0.28, 0.38)),
-    "participacion18": (18, (0.40, 0.50)),
+    "participacion12": (12, (0.12, 0.18)),
+    "participacion14": (14, (0.31, 0.41)),
+    "participacion16": (16, (0.42, 0.52)),
+    "participacion18": (18, (0.48, 0.56)),
 }
 FASES = ["participacion12", "participacion14", "participacion16", "participacion18", "escrutinio",
          "escrutinio_municipal", "constitucion", "incidencias", "documentos"]
@@ -252,7 +252,7 @@ def simular_interventor(n, args, base):
                 if not siglas_m:
                     continue
                 # Votantes parecidos a los del escrutinio autonómico (±2 %), sin pasar del censo.
-                base_v = votantes_autonomico.get(mesa["codigo"]) or int(censo * rnd.uniform(0.50, 0.66))
+                base_v = votantes_autonomico.get(mesa["codigo"]) or int(censo * rnd.uniform(0.60, 0.70))
                 votantes = min(censo, max(0, int(base_v * rnd.uniform(0.98, 1.02))))
                 blancos = min(votantes, rnd.randint(0, max(1, votantes // 50)))
                 nulos = min(votantes - blancos, rnd.randint(0, max(1, votantes // 80)))
@@ -260,7 +260,7 @@ def simular_interventor(n, args, base):
                 envio.update(tipo="ESCRUTINIO_MUNICIPAL", votantes=votantes, votosBlancos=blancos, votosNulos=nulos,
                              votosCandidaturas=dict(zip(siglas_m, votos)), observaciones="")
             else:
-                votantes = int(censo * rnd.uniform(0.50, 0.66))
+                votantes = int(censo * rnd.uniform(0.60, 0.70))
                 blancos = min(votantes, rnd.randint(0, max(1, votantes // 50)))
                 nulos = min(votantes - blancos, rnd.randint(0, max(1, votantes // 80)))
                 votos = repartir(votantes - blancos - nulos, [rnd.random() + 0.05 for _ in siglas])

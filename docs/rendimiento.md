@@ -52,3 +52,22 @@ equipo de 4 núcleos (simulador, Kafka y base de datos comparten máquina).
 Después, el consumidor va al ritmo de la API (el cuello es el propio simulador). Con la base remota y recursos más
 justos que en esta prueba, los números absolutos serán peores; lo relevante es que el consumo ya no depende de
 cuántos paneles haya abiertos.
+
+### Medida del 2026-12-09 (con zonas, constitución, incidencias y documentos)
+
+Simulación completa con `--fase todo --coordinacion-clave ...`, es decir, con las fases de jornada nuevas (constitución,
+fotos de actas y de incidencias, incidencias atendidas por coordinación) además de participación y escrutinios:
+`python3 despliegue/prueba/simular.py --url http://localhost:8099/api --interventores 1443 --hilos 10 --fase todo`.
+
+- Entorno: este contenedor de pruebas (`nproc` = 16 núcleos); Kafka 4.1.0 (KRaft, un nodo, binario oficial), PostgreSQL 16 local (sin Docker), servidor Spring Boot con `-Xmx1g`,
+  `KAFKA_CONCURRENCIA=6`, `DB_POOL=20`, y la web y el panel servidos por un proxy estático de Node (en lugar de nginx).
+  Simulador, Kafka, base de datos y servidor comparten máquina.
+- Resultado: **72,0 s** en total, 13.033 peticiones (181 por segundo, tiempo medio 55 ms, p95 302 ms, máximo 574 ms).
+  Códigos HTTP: 200 x 2.886, 201 x 1.657 y 202 x 8.490, sin errores ni rechazados; 8.490 envíos guardados (1.415 mesas
+  con interventor x 6 tipos; las 28 mesas restantes solo tienen apoderado) y consumidor con retraso 0.
+- Jornada simulada: 1.405 constituidas y 10 no constituidas (28 sin dato), 60 incidencias (28 abiertas, 13 en gestión
+  y 19 resueltas tras la atención de coordinación), 30 fotos de incidencia, 128 de constitución y 24 de otros documentos.
+  Cobertura: 1.415 mesas en verde, 28 en ámbar y 0 en rojo.
+- Esta medida usó los rangos de participación antiguos del simulador. Después se ajustaron (12 h 12-18 %, 14 h 31-41 %,
+  16 h 42-52 %, 18 h 48-56 % y cierre 60-70 % del censo) para que la comparativa con 2023 salga coherente en las capturas
+  (14 h 36,2 %, 18 h 50,7 %, cierre 64,4 %); el volumen de peticiones es el mismo, así que el tiempo no cambia.

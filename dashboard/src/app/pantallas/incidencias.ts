@@ -239,7 +239,8 @@ export class Incidencias implements OnInit, OnDestroy {
       return;
     }
     this.abierta.set(i.id);
-    this.estadoNuevo.set(this.destinos(i)[0]?.valor ?? 'ABIERTA');
+    // Por defecto, el paso natural: Abierta -> En gestión -> Resuelta (reabrir es una opción, no lo sugerido).
+    this.estadoNuevo.set(i.estado === 'EN_GESTION' ? 'RESUELTA' : (this.destinos(i)[0]?.valor ?? 'ABIERTA'));
     this.notaTexto.set('');
     if (numFotos(i) > 0) void this.cargarFotos(i);
   }
