@@ -55,7 +55,7 @@ describe('traducción de errores HTTP', () => {
   const http = (status: number, error?: unknown) => new HttpErrorResponse({ status, error });
 
   it('4xx definitivo con el motivo del servidor', () => {
-    expect(traducirErrorFoto(http(422, { errores: ['Máximo 6 fotos.'] }))).toEqual({ resultado: 'rechazada', errores: ['Máximo 6 fotos.'] });
+    expect(traducirErrorFoto(http(422, { errores: ['Máximo 6 fotos.'] }))).toEqual({ resultado: 'rechazada', estado: 422, errores: ['Máximo 6 fotos.'] });
     expect(traducirErrorFoto(http(415))).toMatchObject({ resultado: 'rechazada' });
     expect(traducirErrorFoto(http(413))).toMatchObject({ resultado: 'rechazada' });
     expect(traducirErrorFoto(http(403))).toMatchObject({ resultado: 'rechazada' });

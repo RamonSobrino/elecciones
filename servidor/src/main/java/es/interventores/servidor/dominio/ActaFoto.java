@@ -14,7 +14,7 @@ public class ActaFoto {
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     private Mesa mesa;
     @Enumerated(EnumType.STRING)
-    private TipoEnvio tipo;
+    private TipoDocumento tipo;
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     private Interventor interventor;
     private String ruta;
@@ -25,12 +25,16 @@ public class ActaFoto {
     private Integer alto;
     private OffsetDateTime creadaEnMovil;
     private OffsetDateTime recibidaEn;
+    /** Incidencia a la que pertenece la foto (solo con tipo INCIDENCIA). */
+    private Long incidenciaId;
+    /** Descripción libre (para OTRO). */
+    private String descripcion;
 
     protected ActaFoto() {}
 
-    public ActaFoto(UUID uuidCliente, Mesa mesa, TipoEnvio tipo, Interventor interventor, String ruta,
+    public ActaFoto(UUID uuidCliente, Mesa mesa, TipoDocumento tipo, Interventor interventor, String ruta,
                     String contentType, int bytes, String sha256, Integer ancho, Integer alto,
-                    OffsetDateTime creadaEnMovil, OffsetDateTime recibidaEn) {
+                    OffsetDateTime creadaEnMovil, OffsetDateTime recibidaEn, Long incidenciaId, String descripcion) {
         this.uuidCliente = uuidCliente;
         this.mesa = mesa;
         this.tipo = tipo;
@@ -43,12 +47,14 @@ public class ActaFoto {
         this.alto = alto;
         this.creadaEnMovil = creadaEnMovil;
         this.recibidaEn = recibidaEn;
+        this.incidenciaId = incidenciaId;
+        this.descripcion = descripcion;
     }
 
     public Long getId() { return id; }
     public UUID getUuidCliente() { return uuidCliente; }
     public Mesa getMesa() { return mesa; }
-    public TipoEnvio getTipo() { return tipo; }
+    public TipoDocumento getTipo() { return tipo; }
     public Interventor getInterventor() { return interventor; }
     public String getRuta() { return ruta; }
     public String getContentType() { return contentType; }
@@ -58,4 +64,6 @@ public class ActaFoto {
     public Integer getAlto() { return alto; }
     public OffsetDateTime getCreadaEnMovil() { return creadaEnMovil; }
     public OffsetDateTime getRecibidaEn() { return recibidaEn; }
+    public Long getIncidenciaId() { return incidenciaId; }
+    public String getDescripcion() { return descripcion; }
 }

@@ -68,6 +68,16 @@ Para el APK de jornada, usa `npm run sync` y compila en release firmado.
 
 Las reglas de validación (`ValidadorEnvio`, `src/app/dominio`) son las del servidor y se comprueban antes de guardar.
 
+### Constitución de la mesa, incidencias y otros documentos
+
+Van por una cola hermana, `ColaOperaciones` (`src/app/jornada/`, IndexedDB `interventores-jornada`), con la misma
+filosofía que la de envíos: se guarda en local con su `uuidCliente`, se envía de uno en uno y en orden (`POST /constitucion`,
+`POST /incidencias`, síncronos, 201/200 = enviado) y se reintenta con el mismo uuid y espera exponencial. 4xx (409 incluido,
+dato fijado por coordinación) es definitivo y se ve el motivo; 401 conserva todo y pide volver a entrar.
+Las fotos (`CONSTITUCION`, `INCIDENCIA` con el uuid de la incidencia y `OTRO` con descripción) reutilizan `ColaFotos`:
+la foto de una incidencia espera a que la incidencia esté enviada y, si el servidor responde 404/422 porque aún no existe,
+reintenta (hasta 8 veces). `GET /mis-incidencias` se refresca al abrir la tarjeta, al recuperar la conexión y tras cada envío.
+
 ## El canal de envío (`CanalEnvio`)
 
 ```ts

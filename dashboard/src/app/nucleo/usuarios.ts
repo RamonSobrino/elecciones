@@ -1,6 +1,8 @@
 /** Modelo y utilidades puras de la gestión de usuarios (interventores y apoderados). */
 
-export type PerfilUsuario = 'INTERVENTOR' | 'APODERADO' | 'COORDINACION';
+import { ZonaRef } from '../modelo';
+
+export type PerfilUsuario = 'INTERVENTOR' | 'APODERADO' | 'COORDINACION' | 'COORDINADOR_ZONA';
 
 export interface MesaDeUsuario {
   codigo: string;
@@ -31,6 +33,8 @@ export interface Usuario {
   /** Por compatibilidad: 0 o 1 elementos. */
   mesas: MesaDeUsuario[];
   concejos: ConcejoRef[];
+  /** Zonas del coordinador de zona (puede faltar en servidores antiguos). */
+  zonas?: ZonaRef[];
 }
 
 export interface PaginaUsuarios {
@@ -44,8 +48,12 @@ export interface UsuarioConClave {
 }
 
 export interface ConcejoResumen extends ConcejoRef {
+  /** Id del concejo (para mover concejos entre zonas). */
+  id?: number;
   circunscripcion: string;
   mesas: number;
+  /** Zona a la que pertenece; null/ausente si no tiene. */
+  zonaId?: number | null;
 }
 
 export interface AsignadoA {
@@ -75,7 +83,7 @@ export interface DatosPersonales {
 
 export interface DatosNuevo extends DatosPersonales {
   usuario: string;
-  perfil: 'INTERVENTOR' | 'APODERADO';
+  perfil: 'INTERVENTOR' | 'APODERADO' | 'COORDINADOR_ZONA';
 }
 
 export const PATRON_USUARIO = /^[a-z0-9._-]{3,64}$/;
@@ -85,6 +93,7 @@ export const TEXTO_PERFIL: Record<PerfilUsuario, string> = {
   INTERVENTOR: 'Interventor',
   APODERADO: 'Apoderado',
   COORDINACION: 'Coordinación',
+  COORDINADOR_ZONA: 'Coordinador de zona',
 };
 
 export function datosVacios(): DatosNuevo {
@@ -174,7 +183,12 @@ export const TEXTO_ESTADO: Record<EstadoUsuario, string> = {
 };
 
 /** Resumen de la asignación para la tabla: mesas (interventor) o concejos (apoderado). */
-export function resumenAsignacion(u: Pick<Usuario, 'perfil' | 'mesas' | 'concejos'>): string {
+export function resumenAsignacion(u: Pick<Usuario, 'perfil' | 'mesas' | 'concejos'> & { zonas?: ZonaRef[] }): string {
+  if (u.perfil === 'COORDINADOR_ZONA') {
+    const z = u.zonas ?? [];
+    if (!z.length) return 'Sin zonas';
+    return z.length <= 2 ? z.map((x) => x.nombre).join(', ') : `${z[0].nombre} y ${z.length - 1} más`;
+  }
   if (u.perfil === 'APODERADO') {
     const n = u.concejos.length;
     if (!n) return 'Sin concejos';

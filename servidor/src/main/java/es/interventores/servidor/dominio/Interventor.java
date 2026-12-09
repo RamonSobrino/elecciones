@@ -1,6 +1,7 @@
 package es.interventores.servidor.dominio;
 
 import jakarta.persistence.*;
+import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.Set;
 import org.hibernate.annotations.BatchSize;
@@ -14,7 +15,7 @@ public class Interventor {
     private String nombre;
     private String telefono;
     private String passwordHash;
-    /** Se mantiene sincronizada con {@code perfil == COORDINACION} (las consultas de envíos usan esta columna). */
+    /** Verdadera para COORDINACION y COORDINADOR_ZONA (las consultas de envíos usan esta columna). */
     private boolean coordinacion;
     private boolean activo = true;
     @Enumerated(EnumType.STRING)
@@ -24,6 +25,7 @@ public class Interventor {
     private String email;
     private String notas;
     private boolean debeCambiarPassword;
+    private OffsetDateTime ultimoAcceso;
 
     @ManyToMany
     @BatchSize(size = 100)
@@ -40,6 +42,14 @@ public class Interventor {
             inverseJoinColumns = @JoinColumn(name = "concejo_id"))
     private Set<Concejo> concejos = new HashSet<>();
 
+    /** Zonas de un coordinador de zona (vacío en los demás perfiles). */
+    @ManyToMany
+    @BatchSize(size = 100)
+    @JoinTable(name = "coordinador_zona",
+            joinColumns = @JoinColumn(name = "interventor_id"),
+            inverseJoinColumns = @JoinColumn(name = "zona_id"))
+    private Set<Zona> zonas = new HashSet<>();
+
     protected Interventor() {}
 
     public Interventor(String usuario, String nombre, String telefono, String passwordHash, boolean coordinacion) {
@@ -52,7 +62,9 @@ public class Interventor {
     }
 
     public Interventor(String usuario, String nombre, String telefono, String passwordHash, Perfil perfil) {
-        this(usuario, nombre, telefono, passwordHash, perfil == Perfil.COORDINACION);
+        // La columna coordinacion es verdadera para coordinación central y para coordinadores de zona: es la que
+        // usan las consultas de envíos para saber que un dato lo fijó coordinación.
+        this(usuario, nombre, telefono, passwordHash, perfil == Perfil.COORDINACION || perfil == Perfil.COORDINADOR_ZONA);
         this.perfil = perfil;
     }
 
@@ -66,6 +78,11 @@ public class Interventor {
     public void setActivo(boolean activo) { this.activo = activo; }
     public Set<Mesa> getMesas() { return mesas; }
     public Set<Concejo> getConcejos() { return concejos; }
+    public Set<Zona> getZonas() { return zonas; }
+    public OffsetDateTime getUltimoAcceso() { return ultimoAcceso; }
+    /** Coordinación central: ve toda Asturias. */
+    public boolean isCentral() { return perfil == Perfil.COORDINACION; }
+    public boolean isCoordinadorZona() { return perfil == Perfil.COORDINADOR_ZONA; }
     public Perfil getPerfil() { return perfil; }
     public String getApellidos() { return apellidos; }
     public String getDni() { return dni; }

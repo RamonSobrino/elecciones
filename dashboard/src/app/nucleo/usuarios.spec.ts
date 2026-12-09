@@ -90,6 +90,9 @@ describe('presentación', () => {
     const c = (n: string) => ({ ine: n, nombre: n });
     expect(resumenAsignacion({ ...base, perfil: 'APODERADO', concejos: [c('Aller'), c('Lena')] })).toBe('Aller, Lena');
     expect(resumenAsignacion({ ...base, perfil: 'APODERADO', concejos: [c('Aller'), c('Lena'), c('Mieres')] })).toBe('Aller y 2 más');
+    expect(resumenAsignacion({ ...base, perfil: 'COORDINADOR_ZONA' })).toBe('Sin zonas');
+    expect(resumenAsignacion({ ...base, perfil: 'COORDINADOR_ZONA', zonas: [{ id: 1, nombre: 'Gijón' }] })).toBe('Gijón');
+    expect(resumenAsignacion({ ...base, perfil: 'COORDINADOR_ZONA', zonas: [{ id: 1, nombre: 'A' }, { id: 2, nombre: 'B' }, { id: 3, nombre: 'C' }] })).toBe('A y 2 más');
   });
 
   it('paginado', () => {

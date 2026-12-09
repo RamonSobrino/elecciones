@@ -2,6 +2,14 @@ import { TipoEnvio } from '../dominio/modelos';
 
 /** Máximo de fotos por (mesa, tipo, usuario): un acta puede tener varias hojas. */
 export const LIMITE_FOTOS = 6;
+/** Máximo de fotos de «otros documentos» por (mesa, usuario). */
+export const LIMITE_OTROS = 10;
+
+/** Qué documenta una foto: un acta de escrutinio, la de constitución, una incidencia u otro documento. */
+export type TipoFoto = TipoEnvio | 'CONSTITUCION' | 'INCIDENCIA' | 'OTRO';
+
+/** Límite de fotos para un tipo (con INCIDENCIA se cuenta por incidencia). */
+export const limiteFotos = (tipo: TipoFoto): number => (tipo === 'OTRO' ? LIMITE_OTROS : LIMITE_FOTOS);
 /** Lado mayor tras comprimir, en píxeles. */
 export const LADO_MAXIMO_PX = 2000;
 /** Lo máximo que acepta el servidor por foto. */
@@ -13,7 +21,11 @@ export type EstadoFoto = 'pendiente' | 'subida' | 'error';
 export interface FotoActa {
   uuidCliente: string;
   mesa: string;
-  tipo: TipoEnvio;
+  tipo: TipoFoto;
+  /** uuid de la incidencia a la que pertenece (solo tipo INCIDENCIA). */
+  incidencia?: string;
+  /** Descripción (solo tipo OTRO). */
+  descripcion?: string;
   /** Quien la hizo (nombre de la sesión): cada persona ve y cuenta solo las suyas. */
   usuario: string;
   blob: Blob;
@@ -37,7 +49,7 @@ export interface FotoActa {
 /** Resultado de subir una foto, ya traducido a lo que le importa a la cola. */
 export type RespuestaFoto =
   | { resultado: 'subida' }
-  | { resultado: 'rechazada'; errores: string[] }
+  | { resultado: 'rechazada'; errores: string[]; estado?: number }
   | { resultado: 'sesion-caducada' }
   | { resultado: 'reintentar'; motivo: string };
 

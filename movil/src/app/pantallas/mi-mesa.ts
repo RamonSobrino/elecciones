@@ -2,12 +2,16 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AVISO_COORDINACION, ETIQUETA_PERFIL, estaBloqueado, ETIQUETA_TIPO, Envio, horaDeTipo, horaSugerida, Mesa, TIPOS, TIPOS_PARTICIPACION, TipoEnvio } from '../dominio/modelos';
 import { ColaEnvios } from '../envios/cola-envios';
+import { ColaOperaciones } from '../jornada/cola-operaciones';
+import { OtrosDocumentos } from '../jornada/otros-documentos';
+import { TarjetaConstitucion } from '../jornada/tarjeta-constitucion';
+import { TarjetaIncidencias } from '../jornada/tarjeta-incidencias';
 import { ApiServidor } from '../nucleo/api-servidor';
 import { Sesion } from '../nucleo/sesion';
 
 @Component({
   selector: 'app-mi-mesa',
-  imports: [RouterLink],
+  imports: [RouterLink, TarjetaConstitucion, TarjetaIncidencias, OtrosDocumentos],
   template: `
     @if (codigoElegido) {
       <a class="volver" [routerLink]="volverA()">&larr; {{ concejoVolver() || 'Concejos' }}</a>
@@ -50,6 +54,9 @@ import { Sesion } from '../nucleo/sesion';
             </div>
           }
         </section>
+        <app-tarjeta-constitucion [mesa]="m" />
+        <app-tarjeta-incidencias [mesa]="m" />
+        <app-otros-documentos [mesa]="m" />
       } @empty {
         @if (codigoElegido) {
           <p>Esta mesa no está en tus datos. Actualiza.</p>
@@ -74,6 +81,7 @@ import { Sesion } from '../nucleo/sesion';
 export class MiMesa {
   private readonly api = inject(ApiServidor);
   private readonly cola = inject(ColaEnvios);
+  private readonly operaciones = inject(ColaOperaciones);
   private readonly router = inject(Router);
   private readonly activada = inject(ActivatedRoute);
   protected readonly sesion = inject(Sesion);
@@ -161,9 +169,9 @@ export class MiMesa {
   }
 
   protected salir(): void {
-    const n = this.cola.pendientes().length;
+    const n = this.cola.pendientes().length + this.operaciones.pendientes().length;
     if (n > 0) {
-      this.avisoSalir.set(`Tienes ${n} envío(s) pendientes. No salgas hasta que se envíen.`);
+      this.avisoSalir.set(`Tienes ${n} envío(s) pendientes (datos, constitución o incidencias). No salgas hasta que se envíen.`);
       return;
     }
     this.sesion.cerrar();

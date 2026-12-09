@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { Candidatura, HORAS, HoraParticipacion, Circunscripcion, ConcejoApi, Mesa, TipoPendiente } from '../modelo';
+import { Candidatura, HORAS, HoraParticipacion, Circunscripcion, ConcejoApi, Mesa, TipoDato } from '../modelo';
 import {
   estaPendiente,
   formatoNumero,
@@ -16,6 +16,7 @@ import { colorCandidatura } from '../nucleo/colores';
 import { fijadoPorCoordinacion } from '../nucleo/edicion';
 import { EdicionServicio } from '../nucleo/edicion.servicio';
 import { ActasServicio } from '../nucleo/actas.servicio';
+import { ICONO_CONSTITUCION, ICONO_COBERTURA, TEXTO_CONSTITUCION, TEXTO_COBERTURA, estadoCobertura, estadoConstitucion } from '../nucleo/jornada';
 import { numActas, textoIndicador, totalActas } from '../nucleo/actas';
 
 /** ¿La mesa coincide con el texto buscado (ya normalizado)? Por código, local o localidad. */
@@ -38,6 +39,13 @@ interface FilaMesa {
   actasTituloEsc: string;
   actasTituloMun: string;
   concejo: string;
+  constClase: string;
+  constIcono: string;
+  constTexto: string;
+  cobClase: string | null;
+  cobIcono: string;
+  cobTexto: string;
+  incidencias: number;
   escrutinio: string | null;
   municipal: string | null;
   votos: string[];
@@ -136,6 +144,15 @@ interface FilaConcejo {
                         <tr>
                           <td class="codigo">
                             {{ m.codigo }}
+                            <span class="marcas-mesa">
+                              <span [class]="'marca-const ' + m.constClase" role="img" [attr.title]="m.constTexto" [attr.aria-label]="m.constTexto">{{ m.constIcono }}</span>
+                              @if (m.cobClase) {
+                                <span [class]="'semaforo ' + m.cobClase" role="img" [attr.title]="m.cobTexto" [attr.aria-label]="m.cobTexto">{{ m.cobIcono }}</span>
+                              }
+                              @if (m.incidencias > 0) {
+                                <span class="marca-incidencia" role="img" [attr.title]="m.incidencias + (m.incidencias === 1 ? ' incidencia abierta' : ' incidencias abiertas')" [attr.aria-label]="m.incidencias + (m.incidencias === 1 ? ' incidencia abierta' : ' incidencias abiertas')">⚠ {{ m.incidencias }}</span>
+                              }
+                            </span>
                             <button type="button" class="boton mini" (click)="editar(m.codigo)" [attr.aria-label]="'Editar datos de la mesa ' + m.codigo">Editar datos</button>
                             <button type="button" class="boton mini" (click)="verActas(m, $event)" [disabled]="m.actasTotal === 0" [attr.aria-label]="m.actasTotal ? 'Ver las ' + m.actasTotal + ' fotos de actas de la mesa ' + m.codigo : 'La mesa ' + m.codigo + ' no tiene fotos de actas'">Actas</button>
                           </td>
@@ -184,6 +201,7 @@ interface FilaConcejo {
           }
         </div>
       }
+      <p class="suave leyenda-candado">Junto al código: constitución (✔ constituida, ✖ no constituida, ○ sin dato), cobertura (✔ verde, ▲ ámbar, ✖ rojo) y ⚠ incidencias abiertas.</p>
       <p class="suave leyenda-candado"><span aria-hidden="true">🔒</span> = dato introducido por coordinación (el interventor ya no puede modificarlo).</p>
     </section>
 
@@ -200,7 +218,7 @@ export class Arbol {
   private readonly actas = inject(ActasServicio);
   protected readonly horas = HORAS;
   protected readonly busqueda = signal('');
-  protected readonly filtro = signal<TipoPendiente | ''>('');
+  protected readonly filtro = signal<TipoDato | ''>('');
   private readonly abiertos = signal<ReadonlySet<string>>(new Set());
 
   protected readonly candidaturasOrdenadas = computed(() =>
@@ -293,6 +311,21 @@ export class Arbol {
     };
   }
 
+  /** Constitución, semáforo de cobertura e incidencias abiertas de la mesa (tolerante a servidores antiguos). */
+  private marcas(m: Mesa) {
+    const c = estadoConstitucion(m);
+    const cob = estadoCobertura(m.cobertura);
+    return {
+      constClase: c.toLowerCase().replace('_', '-'),
+      constIcono: ICONO_CONSTITUCION[c],
+      constTexto: TEXTO_CONSTITUCION[c],
+      cobClase: cob ? cob.toLowerCase() : null,
+      cobIcono: cob ? ICONO_COBERTURA[cob] : '',
+      cobTexto: cob ? `${TEXTO_COBERTURA[cob]}${m.motivo ? ': ' + m.motivo : ''}` : '',
+      incidencias: m.incidenciasAbiertas ?? 0,
+    };
+  }
+
   private filaMesa(m: Mesa, siglas: string[], concejo: string): FilaMesa {
     const votos = m.escrutinio?.votos ?? {};
     return {
@@ -313,6 +346,7 @@ export class Arbol {
       actasTituloEsc: textoIndicador(numActas(m.actas, 'ESCRUTINIO'), 'ESCRUTINIO'),
       actasTituloMun: textoIndicador(numActas(m.actas, 'ESCRUTINIO_MUNICIPAL'), 'ESCRUTINIO_MUNICIPAL'),
       concejo,
+      ...this.marcas(m),
       escrutinio: m.escrutinio ? formatoNumero(m.escrutinio.votantes) : null,
       municipal: m.escrutinioMunicipal ? formatoNumero(m.escrutinioMunicipal.votantes) : null,
       votos: siglas.map((s) => (m.escrutinio ? formatoNumero(votos[s] ?? 0) : '')),

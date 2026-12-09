@@ -26,6 +26,7 @@ class DatosPruebaTest extends BaseApiTest {
     @Autowired CandidaturaRepository candidaturas;
     @Autowired InterventorRepository interventores;
     @Autowired ConcejoRepository concejos;
+    @Autowired ZonaRepository zonas;
 
     @Test
     void creaMesasInterventoresYCircunscripciones() throws Exception {
@@ -35,7 +36,7 @@ class DatosPruebaTest extends BaseApiTest {
         assertEquals(3, circunscripciones.count());
         assertEquals(6, candidaturas.autonomicas().size());
         assertEquals(78 * 5 + count(5000) + count(20000), candidaturas.todasMunicipales().size());
-        assertEquals(todas.size() + 78 + 1, interventores.count());
+        assertEquals(todas.size() + 78 + 18 + 1, interventores.count());
         assertTrue(interventores.findByUsuario("coordinacion").orElseThrow().isCoordinacion());
         assertTrue(interventores.findByUsuario("i1443").isPresent());
         assertTrue(interventores.findByUsuario("i1444").isEmpty());
@@ -121,5 +122,53 @@ class DatosPruebaTest extends BaseApiTest {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/mis-mesas").header("Authorization", token))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
         login("coordinacion", "clave-coordinacion-1");
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void precargaLas18ZonasConSus78ConcejosYUnCoordinadorPorZona() throws Exception {
+        assertEquals(18, zonas.count());
+        var todos = concejos.todosConZona();
+        assertEquals(78, todos.size());
+        assertTrue(todos.stream().allMatch(c -> c.getZona() != null), "todos los concejos tienen zona");
+        var porZona = todos.stream().collect(Collectors.groupingBy(c -> c.getZona().getCodigo(), Collectors.counting()));
+        assertEquals(18, porZona.size());
+        assertEquals(11L, porZona.get("JEZ-07")); // Castropol
+        assertEquals(1L, porZona.get("JEZ-13"));  // Langreo
+        assertEquals("JEZ-10", concejos.findByIne("33044").orElseThrow().getZona().getCodigo());
+        assertEquals("JEZ-08", concejos.findByIne("33024").orElseThrow().getZona().getCodigo());
+
+        for (int n = 1; n <= 18; n++) {
+            var z = interventores.findByUsuario("z%02d".formatted(n)).orElseThrow();
+            assertEquals(Perfil.COORDINADOR_ZONA, z.getPerfil());
+            assertTrue(z.isCoordinacion(), "lo que fija bloquea como coordinación");
+            assertFalse(z.isDebeCambiarPassword());
+            assertEquals(java.util.List.of("JEZ-%02d".formatted(n)), z.getZonas().stream().map(Zona::getCodigo).toList());
+        }
+        assertTrue(interventores.findByUsuario("z19").isEmpty());
+
+        // z10 (Oviedo) entra con la clave común de prueba y su ámbito es el de su zona
+        String z10 = login("z10", "clave-de-prueba-1");
+        String panel = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/coordinacion/panel")
+                        .header("Authorization", z10))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertEquals(1, com.jayway.jsonpath.JsonPath.<java.util.List<Object>>read(panel, "$.zonas").size());
+        assertEquals(5, com.jayway.jsonpath.JsonPath.<java.util.List<Object>>read(panel, "$.zonas[0].concejos").size());
+        assertNull(com.jayway.jsonpath.JsonPath.read(panel, "$.resultados"));
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void unaDeCada50MesasQuedaSinInterventorAsignado() {
+        var todas = mesas.findAll();
+        var asignadas = interventores.findAll().stream().filter(i -> i.getPerfil() == Perfil.INTERVENTOR)
+                .flatMap(i -> i.getMesas().stream()).map(Mesa::getCodigo).collect(Collectors.toSet());
+        long sinInterventor = todas.stream().filter(m -> !asignadas.contains(m.getCodigo())).count();
+        assertEquals(todas.size() / 50, sinInterventor);
+        // El usuario i0050 existe (simular.py entra con i0001..iN) pero no tiene mesa
+        var i50 = interventores.findByUsuario("i0050").orElseThrow();
+        assertTrue(i50.getMesas().isEmpty());
+        assertEquals(1, interventores.findByUsuario("i0049").orElseThrow().getMesas().size());
     }
 }

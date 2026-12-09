@@ -2,10 +2,12 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { MisMesas, Perfil } from '../dominio/modelos';
+import { IncidenciaServidor } from '../jornada/modelos-jornada';
 import { urlServidor } from './configuracion';
 import { Sesion } from './sesion';
 
 const CLAVE_MESAS = 'interventores.misMesas';
+const CLAVE_INCIDENCIAS = 'interventores.misIncidencias';
 
 export class ErrorApi extends Error {
   constructor(
@@ -25,7 +27,10 @@ export class ApiServidor {
   /** Últimas mesas conocidas (de la última respuesta del servidor o de la copia local). */
   readonly mesas = signal<MisMesas | null>(this.misMesasGuardadas());
 
-  /** Vuelve a pedir las mesas sin molestar: si no hay sesión o red, se queda lo que había. */
+  /** Incidencias del usuario según el servidor (o la última copia local). null = nunca cargadas. */
+  readonly incidencias = signal<IncidenciaServidor[] | null>(this.incidenciasGuardadas());
+
+  /** Vuelve a pedir las mesas (y las incidencias) sin molestar: si no hay sesión o red, se queda lo que había. */
   async refrescar(): Promise<void> {
     if (!this.sesion.token()) return;
     try {
@@ -33,13 +38,56 @@ export class ApiServidor {
     } catch {
       /* sin red o sin sesión: se conserva la copia local */
     }
+    await this.refrescarIncidencias();
+  }
+
+  /** Solo interventores y apoderados tienen incidencias propias; fallos silenciosos como en refrescar(). */
+  async refrescarIncidencias(): Promise<void> {
+    if (!this.sesion.token()) return;
+    const perfil = this.sesion.perfil();
+    if (perfil !== 'INTERVENTOR' && perfil !== 'APODERADO') return;
+    try {
+      await this.misIncidencias();
+    } catch {
+      /* sin red o endpoint no disponible: se conserva la copia local */
+    }
+  }
+
+  /** GET /mis-incidencias. Guarda la última respuesta para verla sin red. */
+  async misIncidencias(): Promise<IncidenciaServidor[]> {
+    try {
+      const r = await firstValueFrom(
+        this.http.get<IncidenciaServidor[]>(`${urlServidor()}/mis-incidencias`, { headers: { Authorization: `Bearer ${this.sesion.token()}` } }),
+      );
+      const lista = Array.isArray(r) ? r : [];
+      try {
+        localStorage.setItem(CLAVE_INCIDENCIAS, JSON.stringify(lista));
+      } catch {
+        /* sin almacenamiento */
+      }
+      this.incidencias.set(lista);
+      return lista;
+    } catch (e) {
+      throw this.traducir(e);
+    }
+  }
+
+  private incidenciasGuardadas(): IncidenciaServidor[] | null {
+    try {
+      const r = JSON.parse(localStorage.getItem(CLAVE_INCIDENCIAS) ?? 'null');
+      return Array.isArray(r) ? r : null;
+    } catch {
+      return null;
+    }
   }
 
   async entrar(usuario: string, password: string): Promise<void> {
     const r = await this.login(usuario, password);
     // Datos de otra sesión (otro perfil) no deben verse al entrar.
     this.mesas.set(null);
+    this.incidencias.set(null);
     try {
+      localStorage.removeItem(CLAVE_INCIDENCIAS);
       localStorage.removeItem(CLAVE_MESAS);
     } catch {
       /* nada */

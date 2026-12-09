@@ -2,13 +2,13 @@
 
 | Fichero | Qué es |
 |---|---|
-| `dossier-comercial.docx` / `.pdf` | Dossier de presentación del producto (7 páginas, A4) |
-| `presentacion-comercial.pptx` | Presentación de 15 diapositivas (16:9) con notas del orador |
+| `dossier-comercial.docx` / `.pdf` | Dossier de presentación del producto (10 páginas, A4) |
+| `presentacion-comercial.pptx` | Presentación de 20 diapositivas (16:9) con notas del orador |
 | `contenido.md` | Texto fuente de ambos: si cambia el producto, se cambia aquí y se regeneran |
-| `imagenes/` | Recortes de `docs/capturas/` (simulación con datos aleatorios) |
+| `imagenes/` | Recortes de `docs/capturas/` (simulación con datos aleatorios), incluidos móvil, Jornada, incidencias, documentos y zonas |
 | `generador/` | Scripts que generan los ficheros |
 
-Contacto para consultas: Ramon Sobrino Llorca. Las condiciones y precios siguen "a consultar".
+Contacto para consultas: Ramon Sobrino Llorca. Las condiciones siguen "a consultar".
 
 ## Regenerar
 

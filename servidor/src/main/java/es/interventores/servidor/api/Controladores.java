@@ -30,10 +30,15 @@ public class Controladores {
     private final ServicioEstados estados;
     private final PublicadorEnvios publicador;
     private final ServicioResultados resultados;
+    private final ServicioAmbito ambitos;
+    private final ZonaRepository zonas;
 
     public Controladores(InterventorRepository interventores, PasswordEncoder passwordEncoder, ServicioTokens tokens,
                          InterventorActual actual, ServicioConsultas consultas, ServicioEnvios envios,
-                         ServicioEstados estados, PublicadorEnvios publicador, ServicioResultados resultados) {
+                         ServicioEstados estados, PublicadorEnvios publicador, ServicioResultados resultados,
+                         ServicioAmbito ambitos, ZonaRepository zonas) {
+        this.ambitos = ambitos;
+        this.zonas = zonas;
         this.interventores = interventores;
         this.passwordEncoder = passwordEncoder;
         this.tokens = tokens;
@@ -51,7 +56,13 @@ public class Controladores {
                 .filter(Interventor::isActivo)
                 .filter(x -> passwordEncoder.matches(entrada.password(), x.getPasswordHash()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario o contraseña incorrectos"));
-        return new LoginSalida(tokens.crear(i), i.getNombre(), i.isCoordinacion(), i.getPerfil(), i.isDebeCambiarPassword());
+        // Último login correcto: lo usa el semáforo de cobertura.
+        interventores.registrarAcceso(i.getId(), java.time.OffsetDateTime.now());
+        List<ZonaRef> suyas = i.isCoordinadorZona()
+                ? zonas.deCoordinador(i.getId()).stream().map(z -> new ZonaRef(z.getId(), z.getNombre())).toList()
+                : List.of();
+        return new LoginSalida(tokens.crear(i), i.getNombre(), i.isCoordinacion(), i.getPerfil(),
+                i.isDebeCambiarPassword(), suyas);
     }
 
     /** Cambio de contraseña del propio usuario; también lo puede hacer con la clave temporal sin cambiar. */
@@ -120,13 +131,15 @@ public class Controladores {
         return new EstadoSalida(e.getUuidCliente(), e.getEstado().name(), e.getMotivo(), e.getVersion(), e.getActualizadoEn());
     }
 
+    /** Resultados de toda Asturias: solo coordinación central. */
     @GetMapping("/resultados")
-    public ServicioResultados.Resumen resultados() {
+    public ServicioResultados.Resumen resultados(@AuthenticationPrincipal Jwt token) {
+        ambitos.de(token).exigirCentral();
         return resultados.calcular();
     }
 
     @GetMapping("/coordinacion/mesas-pendientes")
-    public List<ServicioConsultas.MesaPendiente> pendientes(@RequestParam TipoEnvio tipo) {
-        return consultas.mesasPendientes(tipo);
+    public List<ServicioConsultas.MesaPendiente> pendientes(@RequestParam String tipo, @AuthenticationPrincipal Jwt token) {
+        return consultas.mesasPendientes(tipo, ambitos.de(token));
     }
 }

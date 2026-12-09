@@ -7,5 +7,7 @@ public enum Perfil {
     /** Envía datos de todas las mesas de los concejos que tiene asignados. */
     APODERADO,
     /** Ve el panel, gestiona usuarios y puede fijar datos. */
-    COORDINACION
+    COORDINACION,
+    /** Como coordinación, pero solo ve y gestiona las mesas de sus zonas (Juntas Electorales de Zona). */
+    COORDINADOR_ZONA
 }

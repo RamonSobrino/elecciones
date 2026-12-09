@@ -24,6 +24,8 @@ export class CanalFotosHttp implements CanalFotos {
     datos.append('mesa', foto.mesa);
     datos.append('tipo', foto.tipo);
     datos.append('creadoEnMovil', foto.creadaEnMovil);
+    if (foto.incidencia) datos.append('incidencia', foto.incidencia);
+    if (foto.descripcion) datos.append('descripcion', foto.descripcion);
     datos.append('foto', foto.blob, `${foto.uuidCliente}.jpg`);
     try {
       // 201 (nueva) y 200 (ya estaba: idempotente) cuentan igual.
@@ -40,7 +42,7 @@ const MOTIVOS: Record<number, string> = {
   404: 'El servidor no conoce esta mesa.',
   413: 'La foto pesa demasiado (máximo 8 MB).',
   415: 'El servidor no admite este formato de imagen.',
-  422: 'El servidor no aceptó la foto (límite de 6 por escrutinio o tipo no válido).',
+  422: 'El servidor no aceptó la foto (límite de fotos alcanzado o datos no válidos).',
 };
 
 /** 401 = volver a entrar; sin red, 5xx, 408 y 429 = reintentar; el resto de 4xx = error definitivo con el motivo del servidor. */
@@ -54,6 +56,7 @@ export function traducirErrorFoto(e: unknown): RespuestaFoto {
   const errores = e.error?.errores;
   return {
     resultado: 'rechazada',
+    estado: e.status,
     errores:
       Array.isArray(errores) && errores.length
         ? errores.map(String)

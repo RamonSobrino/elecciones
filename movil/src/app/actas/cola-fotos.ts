@@ -1,12 +1,21 @@
-import { Injectable, inject, signal } from '@angular/core';
-import { TipoEnvio } from '../dominio/modelos';
+import { Injectable, Injector, inject, signal } from '@angular/core';
 import { RELOJ, esperaMs } from '../envios/cola-envios';
 import { nuevoUuid } from '../nucleo/uuid';
 import { Sesion } from '../nucleo/sesion';
+import { ColaOperaciones } from '../jornada/cola-operaciones';
 import { ALMACEN_FOTOS } from './almacen-fotos';
 import { CANAL_FOTOS } from './canal-fotos';
 import { comprimirFoto } from './compresion';
-import { FotoActa, LIMITE_FOTOS, RespuestaFoto, fotosContadas } from './modelos-actas';
+import { FotoActa, RespuestaFoto, TipoFoto, fotosContadas, limiteFotos } from './modelos-actas';
+
+/** Intentos tras los que una foto de incidencia deja de esperar a que la incidencia exista en el servidor. */
+export const MAX_ESPERAS_INCIDENCIA = 8;
+
+/** Datos extra de una foto: la incidencia a la que pertenece o la descripción de «otro documento». */
+export interface ExtraFoto {
+  incidencia?: string;
+  descripcion?: string;
+}
 
 /** Convierte un archivo en JPEG comprimido; inyectable para probar sin canvas. */
 export type Compresor = (archivo: Blob) => Promise<{ blob: Blob; ancho: number; alto: number }>;
@@ -21,6 +30,7 @@ export class ColaFotos {
   private readonly canal = inject(CANAL_FOTOS);
   private readonly ahora = inject(RELOJ);
   private readonly sesion = inject(Sesion);
+  private readonly injector = inject(Injector);
 
   /** Cambiable en pruebas. */
   compresor: Compresor = comprimirFoto;
@@ -40,20 +50,23 @@ export class ColaFotos {
   }
 
   /** Fotos de esta persona para una mesa y tipo. */
-  deMesa(mesa: string, tipo: TipoEnvio): FotoActa[] {
+  deMesa(mesa: string, tipo: TipoFoto, incidencia?: string): FotoActa[] {
     const usuario = this.sesion.nombre();
-    return this._fotos().filter((f) => f.mesa === mesa && f.tipo === tipo && f.usuario === usuario);
+    return this._fotos().filter(
+      (f) => f.mesa === mesa && f.tipo === tipo && f.usuario === usuario && (incidencia === undefined || f.incidencia === incidencia),
+    );
   }
 
   /** Cuántas fotos cuentan para el límite de 6. */
-  contadas(mesa: string, tipo: TipoEnvio, enServidor: number): number {
-    return fotosContadas(enServidor, this.deMesa(mesa, tipo));
+  contadas(mesa: string, tipo: TipoFoto, enServidor: number, incidencia?: string): number {
+    return fotosContadas(enServidor, this.deMesa(mesa, tipo, incidencia));
   }
 
   /** Comprime, guarda en local como pendiente y arranca la subida. Lanza Error con un texto para la persona. */
-  async anadir(archivo: Blob, mesa: string, tipo: TipoEnvio, enServidor: number): Promise<FotoActa> {
-    if (this.contadas(mesa, tipo, enServidor) >= LIMITE_FOTOS) {
-      throw new Error(`Ya hay ${LIMITE_FOTOS} fotos de esta acta. No se pueden añadir más.`);
+  async anadir(archivo: Blob, mesa: string, tipo: TipoFoto, enServidor: number, extra: ExtraFoto = {}): Promise<FotoActa> {
+    const limite = limiteFotos(tipo);
+    if (this.contadas(mesa, tipo, enServidor, extra.incidencia) >= limite) {
+      throw new Error(`Ya hay ${limite} fotos. No se pueden añadir más.`);
     }
     const r = await this.compresor(archivo);
     const todas = await this.almacen.listar();
@@ -62,6 +75,8 @@ export class ColaFotos {
       mesa,
       tipo,
       usuario: this.sesion.nombre(),
+      ...(extra.incidencia ? { incidencia: extra.incidencia } : {}),
+      ...(extra.descripcion ? { descripcion: extra.descripcion } : {}),
       blob: r.blob,
       bytes: r.blob.size,
       ancho: r.ancho,
@@ -110,6 +125,15 @@ export class ColaFotos {
       this._fotos.set(todas);
       for (const foto of todas.filter((f) => f.estado === 'pendiente')) {
         if (!forzar && foto.proximoIntento && foto.proximoIntento > this.ahora()) break;
+        // La foto de una incidencia espera a que la incidencia esté guardada en el servidor.
+        if (foto.incidencia) {
+          const estadoInc = this.injector.get(ColaOperaciones).estadoIncidencia(foto.incidencia);
+          if (estadoInc === 'pendiente') continue;
+          if (estadoInc === 'rechazado') {
+            await this.actualizar({ ...foto, estado: 'error', errores: ['La incidencia no se pudo guardar, así que la foto no se sube.'], proximoIntento: undefined });
+            continue;
+          }
+        }
         let r: RespuestaFoto;
         try {
           r = await this.canal.subir(foto);
@@ -126,6 +150,9 @@ export class ColaFotos {
             proximoIntento: undefined,
           });
           this.subidas.update((n) => n + 1);
+        } else if (r.resultado === 'rechazada' && foto.incidencia && (r.estado === 404 || r.estado === 422) && foto.intentos + 1 < MAX_ESPERAS_INCIDENCIA) {
+          // Puede que la incidencia aún no exista en el servidor: se reintenta más tarde sin bloquear el resto.
+          await this.actualizar({ ...foto, intentos: foto.intentos + 1, ultimoError: 'Esperando a que la incidencia llegue al servidor.' });
         } else if (r.resultado === 'rechazada') {
           await this.actualizar({ ...foto, estado: 'error', errores: r.errores, proximoIntento: undefined });
         } else if (r.resultado === 'sesion-caducada') {

@@ -66,12 +66,64 @@ export interface Mesa {
   escrutinioMunicipal?: Escrutinio | null;
   /** Tipos de dato (TipoPendiente) introducidos por coordinación y bloqueados para el interventor. */
   fijadosPorCoordinacion?: string[];
-  /** Fotos de actas subidas, por tipo (ESCRUTINIO, ESCRUTINIO_MUNICIPAL). Puede faltar en servidores antiguos. */
+  /** Documentos subidos, por tipo (ESCRUTINIO, ESCRUTINIO_MUNICIPAL, CONSTITUCION, INCIDENCIA, OTRO). Puede faltar en servidores antiguos. */
   actas?: Record<string, number> | null;
+  /** Constitución de la mesa; puede faltar en servidores antiguos. */
+  constitucion?: EstadoConstitucion | null;
+  /** Semáforo de cobertura y su motivo. */
+  cobertura?: Cobertura | null;
+  motivo?: string | null;
+  /** Incidencias abiertas de la mesa. */
+  incidenciasAbiertas?: number | null;
+}
+
+export type EstadoConstitucion = 'CONSTITUIDA' | 'NO_CONSTITUIDA' | 'SIN_DATO';
+export type Cobertura = 'VERDE' | 'AMBAR' | 'ROJO';
+
+/** Totales de constitución de un ámbito. El servidor puede nombrar los campos de varias formas: ver `totalesConstitucion`. */
+export interface ConstitucionTotales {
+  constituidas?: number;
+  noConstituidas?: number;
+  sinDato?: number;
+  [otro: string]: unknown;
+}
+
+export interface CoberturaTotales {
+  verde: number;
+  ambar: number;
+  rojo: number;
+}
+
+/** Incidencias de un ámbito por estado y gravedad (ver `resumenIncidencias` para los formatos admitidos). */
+export type IncidenciasTotales = Record<string, unknown>;
+
+export interface HoraComparativa {
+  /** "14", "18" (u otra hora; "12" y "16" sin referencia) o "FINAL". */
+  hora: string;
+  /** % de participación actual (de las mesas informadas). */
+  actual: number | null;
+  /** % de la referencia (2023) en los mismos concejos; null si no hay referencia. */
+  referencia: number | null;
+  /** Diferencia en puntos. */
+  diferencia: number | null;
+  mesasInformadas: number;
+}
+
+export interface Comparativa {
+  eleccion: string;
+  horas: HoraComparativa[];
+}
+
+/** Campos de jornada comunes a Asturias, circunscripción, zona y concejo (todos opcionales: servidor antiguo). */
+export interface DatosJornada {
+  constitucion?: ConstitucionTotales | null;
+  cobertura?: CoberturaTotales | null;
+  incidencias?: IncidenciasTotales | null;
+  comparativa?: Comparativa | null;
 }
 
 /** En el concejo, `mesas` es el array de mesas (su número es `mesas.length`). */
-export interface ConcejoApi extends BloqueBase {
+export interface ConcejoApi extends BloqueBase, DatosJornada {
   nombre: string;
   /** Código INE del concejo; null si no está en la tabla de concejos del servidor. */
   ine?: string | null;
@@ -110,7 +162,7 @@ export interface Reparto {
   siguiente: CocienteEscano | null;
 }
 
-export interface Circunscripcion extends Bloque {
+export interface Circunscripcion extends Bloque, DatosJornada {
   nombre: string;
   escanosEnJuego: number;
   barrera: number;
@@ -118,7 +170,7 @@ export interface Circunscripcion extends Bloque {
   concejos: ConcejoApi[];
 }
 
-export interface Asturias extends Bloque {
+export interface Asturias extends Bloque, DatosJornada {
   escanos: Record<string, number>;
 }
 
@@ -130,9 +182,36 @@ export interface Panel {
   candidaturas: Candidatura[];
   asturias: Asturias;
   circunscripciones: Circunscripcion[];
+  /** `null` para un coordinador de zona (sin hemiciclo ni reparto autonómico); ausente en servidores antiguos. */
+  resultados?: unknown | null;
+  /** Resumen por zona (para coordinación central). */
+  zonas?: ZonaPanel[];
 }
 
-export type TipoPendiente = 'PARTICIPACION_12' | 'PARTICIPACION_14' | 'PARTICIPACION_16' | 'PARTICIPACION_18' | 'ESCRUTINIO' | 'ESCRUTINIO_MUNICIPAL';
+/** Zona dentro del panel: totales y datos de jornada. */
+export interface ZonaPanel extends DatosJornada {
+  id?: number;
+  codigo?: string;
+  nombre: string;
+  mesas?: number;
+  censo?: number;
+  mesasEscrutadas?: number;
+  concejos?: unknown[];
+  [otro: string]: unknown;
+}
+
+export type Perfil = 'COORDINACION' | 'COORDINADOR_ZONA';
+
+export interface ZonaRef {
+  id: number;
+  nombre: string;
+}
+
+/** Datos de una mesa que coordinación puede introducir o corregir. */
+export type TipoDato = 'PARTICIPACION_12' | 'PARTICIPACION_14' | 'PARTICIPACION_16' | 'PARTICIPACION_18' | 'ESCRUTINIO' | 'ESCRUTINIO_MUNICIPAL';
+
+/** Tipos de la lista de pendientes: los datos más la constitución de la mesa. */
+export type TipoPendiente = TipoDato | 'CONSTITUCION';
 
 export type HoraParticipacion = 12 | 14 | 16 | 18;
 export const HORAS: HoraParticipacion[] = [12, 14, 16, 18];

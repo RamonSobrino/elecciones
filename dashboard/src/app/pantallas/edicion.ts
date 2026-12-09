@@ -1,5 +1,5 @@
 import { Component, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
-import { TipoPendiente } from '../modelo';
+import { TipoDato } from '../modelo';
 import {
   FormularioDatos,
   TIPOS_EDICION,
@@ -193,7 +193,7 @@ export class Edicion {
 
   protected readonly tipos = TIPOS_EDICION;
   protected readonly solicitud = this.edicion.solicitud;
-  protected readonly tipo = signal<TipoPendiente>('PARTICIPACION_12');
+  protected readonly tipo = signal<TipoDato>('PARTICIPACION_12');
   protected readonly datos = signal<FormularioDatos>({ votantes: '', blancos: '', nulos: '', votos: {} });
   protected readonly motivo = signal('');
   protected readonly fase = signal<Fase>('editando');
@@ -254,7 +254,7 @@ export class Edicion {
   }
 
   protected cambiarTipo(valor: string): void {
-    this.tipo.set(valor as TipoPendiente);
+    this.tipo.set(valor as TipoDato);
     this.cargar();
     this.tocado.set(false);
     this.intentado.set(false);

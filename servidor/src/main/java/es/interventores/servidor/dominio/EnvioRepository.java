@@ -23,6 +23,10 @@ public interface EnvioRepository extends JpaRepository<Envio, Long> {
             """)
     List<Envio> vigentes();
 
+    /** Ids de las mesas con algún envío de ese tipo (para las listas de pendientes). */
+    @Query("select distinct e.mesa.id from Envio e where e.tipo = ?1")
+    List<Long> mesasConDato(TipoEnvio tipo);
+
     /** Identificador del último envío guardado (0 si no hay): es la versión del panel de coordinación. */
     @Query("select coalesce(max(e.id), 0L) from Envio e")
     long maxId();

@@ -2,6 +2,7 @@ import { Component, effect, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ColaEnvios } from './envios/cola-envios';
 import { DisparadoresCola } from './envios/disparadores-cola';
+import { ColaOperaciones } from './jornada/cola-operaciones';
 import { ApiServidor } from './nucleo/api-servidor';
 import { Capacitor } from '@capacitor/core';
 import { Sesion } from './nucleo/sesion';
@@ -30,8 +31,8 @@ import { etiquetaActiva } from './nucleo/servidor-activo';
         }
         <a routerLink="/enviados" routerLinkActive="activo">
           Enviados
-          @if (cola.pendientes().length) {
-            <span class="insignia">{{ cola.pendientes().length }}</span>
+          @if (cola.pendientes().length + operaciones.pendientes().length) {
+            <span class="insignia">{{ cola.pendientes().length + operaciones.pendientes().length }}</span>
           }
         </a>
       </nav>
@@ -40,6 +41,7 @@ import { etiquetaActiva } from './nucleo/servidor-activo';
 })
 export class App {
   protected readonly cola = inject(ColaEnvios);
+  protected readonly operaciones = inject(ColaOperaciones);
   protected readonly disparadores = inject(DisparadoresCola);
   protected readonly sesion = inject(Sesion);
   protected readonly nativa = Capacitor.isNativePlatform();
@@ -55,6 +57,13 @@ export class App {
     // Un rechazo (p. ej. dato fijado por coordinación) obliga a refrescar las mesas para bloquear ese dato.
     effect(() => {
       if (this.cola.rechazos() > 0) void this.api.refrescar();
+    });
+    effect(() => {
+      if (this.operaciones.sesionCaducada()) this.sesion.marcarCaducada();
+    });
+    // Constitución o incidencia rechazadas (409: fijado por coordinación) o enviadas: se refrescan mesas e incidencias.
+    effect(() => {
+      if (this.operaciones.rechazos() > 0 || this.operaciones.enviadas() > 0) void this.api.refrescar();
     });
     // El servidor exige cambiar la clave: se lleva a esa pantalla.
     effect(() => {
