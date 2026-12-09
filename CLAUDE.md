@@ -59,6 +59,6 @@ Usuarios dev: `coordinacion`/`cambiar-esto`, `ana`/`clave-ana`, `luis`/`clave-lu
 - `docs/dashboard.md`: diseño del panel, API y edición por coordinación.
 - `docs/usuarios.md`: perfiles, apoderados, contraseñas y API de gestión.
 - `docs/rendimiento.md`: ajustes, regla de escalado y medidas.
-- `docs/costes-nube.md`: estimación de costes en AWS y Azure (reposo, mes electoral con alta disponibilidad).
+- `docs/costes-nube.md`: estimación de costes en AWS y Azure (alta disponibilidad solo unos días por elección y por pruebas).
 - `docs/capturas/`: capturas del dashboard con la simulación completa.
 - READMEs: `README.md`, `servidor/README.md` (API, validaciones, Kafka), `movil/README.md`, `despliegue/prueba/README.md`.
