@@ -296,7 +296,7 @@ const s9 = [
     ['Mensajería', 'Apache Kafka (6 particiones por código de mesa, reintentos y cola de rechazados)'],
     ['Base de datos', 'PostgreSQL'],
     ['Panel', 'Angular 22, actualización en directo (SSE)'],
-    ['Despliegue', 'Docker Compose; en servidor propio o en la nube'],
+    ['Despliegue', 'Docker Compose (contenedores estándar)'],
   ], [2200, 7212]),
   espacio(100),
   P('Tecnologías abiertas y estándar, sin dependencia de un proveedor concreto.'),
@@ -314,7 +314,7 @@ const s10 = [
 const s11 = [
   H1('11. Modalidades (a concretar)'),
   B('Licencia de uso por proceso electoral.'),
-  B('Instalación en la infraestructura del cliente o servicio gestionado.'),
+  B('Puesta en marcha y configuración para cada proceso.'),
   B('Soporte durante el ensayo y la jornada electoral.'),
   B('Adaptación a otros procesos (los datos de mesas y candidaturas se cargan desde ficheros).'),
   espacio(200),

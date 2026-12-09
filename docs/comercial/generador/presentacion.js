@@ -431,7 +431,7 @@ async function construir() {
     ["Mensajería", "Apache Kafka (6 particiones por mesa, reintentos y cola de rechazados)"],
     ["Base de datos", "PostgreSQL"],
     ["Panel", "Angular 22, actualización en directo (SSE)"],
-    ["Despliegue", "Docker Compose; servidor propio o nube"],
+    ["Despliegue", "Docker Compose (contenedores estándar)"],
   ];
   const rows = [[
     { text: "Capa", options: { bold: true, fontSize: 14, color: C.background1, fill: { color: C.accent1 }, valign: "middle" } },
@@ -467,7 +467,7 @@ async function construir() {
   s.addText("Modalidades (a concretar)", { x: MX, y: 4.3, w: CW, h: 0.45, fontSize: 20, bold: true, color: C.text2, margin: 0, isTextBox: true, objectName: "Cabecera modalidades" });
   const mods = [
     "Licencia de uso por proceso electoral",
-    "Instalación en la infraestructura del cliente o servicio gestionado",
+    "Puesta en marcha y configuración para cada proceso",
     "Soporte durante el ensayo y la jornada electoral",
     "Adaptación a otros procesos: mesas y candidaturas se cargan desde ficheros",
   ];
@@ -478,7 +478,7 @@ async function construir() {
     s.addText(t, { x: x + 0.55, y, w: mw - 0.55, h: 0.6, fontSize: 15, color: C.text1, valign: "middle", margin: 0, isTextBox: true, objectName: "Modalidad " + (n + 1) });
   });
   s.addText("Condiciones y precios: a consultar.", { x: MX, y: 6.5, w: CW, h: 0.4, fontSize: 16, bold: true, italic: true, color: C.accent3, margin: 0, isTextBox: true, objectName: "Condiciones" });
-  s.addNotes("La implantación se hace en cinco pasos: carga de datos, alta de usuarios, ensayo general con simulación y formación, jornada electoral con soporte y cierre con conservación de datos y actas. Las modalidades se concretan con cada cliente: licencia por proceso electoral, instalación propia o servicio gestionado, y soporte. Condiciones y precios, a consultar.");
+  s.addNotes("La implantación se hace en cinco pasos: carga de datos, alta de usuarios, ensayo general con simulación y formación, jornada electoral con soporte y cierre con conservación de datos y actas. Las modalidades se concretan con cada cliente: licencia por proceso electoral, puesta en marcha y soporte. Condiciones y precios, a consultar.");
 
   // 15. Cierre
   s = pres.addSlide({ masterName: "CIERRE", sectionTitle: "Cierre" });
