@@ -483,8 +483,8 @@ async function construir() {
   // 15. Cierre
   s = pres.addSlide({ masterName: "CIERRE", sectionTitle: "Cierre" });
   s.addText("Los datos de cada mesa, en directo y sin errores, la misma noche electoral.", { placeholder: "title" });
-  s.addText("Contacto: [completar]", { placeholder: "contacto" });
-  s.addNotes("Cerramos con la idea central: los datos de cada mesa, en directo y sin errores, la misma noche electoral. Proponemos un ensayo general con su equipo para verlo funcionando. El contacto se completará antes de enviar la presentación.");
+  s.addText("Contacto: Ramon Sobrino Llorca · ramonsobrinollorca@gmail.com · 676 533 630", { placeholder: "contacto" });
+  s.addNotes("Cerramos con la idea central: los datos de cada mesa, en directo y sin errores, la misma noche electoral. Proponemos un ensayo general con su equipo para verlo funcionando. Dejamos el contacto para cualquier consulta.");
 
   await pres.writeFile({ fileName: SALIDA });
   await applyTheme(SALIDA, THEME);

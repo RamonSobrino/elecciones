@@ -127,4 +127,4 @@ Tecnologías abiertas y estándar, sin dependencia de un proveedor concreto.
 - Soporte durante el ensayo y la jornada electoral.
 - Adaptación a otros procesos (los datos de mesas y candidaturas se cargan desde ficheros).
 
-Condiciones y precios: a consultar. Contacto: [completar].
+Condiciones y precios: a consultar. Contacto: Ramon Sobrino Llorca · ramonsobrinollorca@gmail.com · 676 533 630.
