@@ -108,7 +108,7 @@ Tres piezas:
 | Mensajería | Apache Kafka (6 particiones por código de mesa, reintentos y cola de rechazados) |
 | Base de datos | PostgreSQL |
 | Panel | Angular 22, actualización en directo (SSE) |
-| Despliegue | Docker Compose; en servidor propio o en la nube |
+| Despliegue | Docker Compose (contenedores estándar) |
 
 Tecnologías abiertas y estándar, sin dependencia de un proveedor concreto.
 
@@ -123,7 +123,7 @@ Tecnologías abiertas y estándar, sin dependencia de un proveedor concreto.
 ## 11. Modalidades (a concretar)
 
 - Licencia de uso por proceso electoral.
-- Instalación en la infraestructura del cliente o servicio gestionado.
+- Puesta en marcha y configuración para cada proceso.
 - Soporte durante el ensayo y la jornada electoral.
 - Adaptación a otros procesos (los datos de mesas y candidaturas se cargan desde ficheros).
 
