@@ -129,6 +129,39 @@ Como comparación, con el planteamiento anterior (una VM en reposo todo el año 
 disponibilidad) salían unos 1.450 € con IVA en AWS y 1.970 € en Azure. Las tablas mensuales del desglose siguen
 valiendo como referencia de precios.
 
+## Créditos de AWS para cuentas nuevas
+
+Consultado el 9-12-2026 en https://aws.amazon.com/free/ y en la guía de EC2 (Free Tier usage):
+
+- **Créditos:** una cuenta nueva recibe 100 $ al registrarse y hasta 100 $ más al completar actividades guiadas
+  (probar EC2, RDS, Budgets...). En total, hasta 200 $.
+- **Plan gratuito:** no cobra nunca, pero solo da acceso a una selección de servicios y la cuenta **se cierra a los 6
+  meses** o al agotar los créditos (AWS guarda los datos 90 días por si se pasa a pago). En EC2 solo permite
+  t3.micro/small, t4g.micro/small, t8i y t9g micro/small, **c7i-flex.large** y **m7i-flex.large** (2 vCPU, 8 GB).
+- **Plan de pago:** conserva los créditos, da acceso a todo (MSK, ALB, WAF, soporte) y cobra lo que pase de ellos.
+
+**Qué cubren (precios de este documento):**
+
+| Uso | Coste aproximado | ¿Lo cubren 200 $? |
+|---|---|---|
+| Mínima: 1 VM m7i-flex.large (8 GB) con el compose, 5 días de pruebas + 5 de elecciones, más discos e IP | 35 a 45 $ | Sí, de sobra (incluso con 100 $) |
+| Pruebas en 1 VM + elecciones 5 días en alta disponibilidad con MSK kafka.t3.small + soporte el mes electoral | unos 185 $ | Sí, justo, y solo con los 200 $ completos y en plan de pago |
+| Alta disponibilidad recomendada (MSK m7g.large) en las dos ventanas | unos 370 $ | No, cubre algo más de la mitad |
+
+**Avisos:**
+
+- **Fechas.** En el plan gratuito la cuenta se cierra a los 6 meses. Si las elecciones son en mayo de 2027, una
+  cuenta abierta hoy cerraría en junio, demasiado justo. Hay que abrirla más tarde (febrero o marzo de 2027) o pasar
+  a plan de pago desde el principio.
+- **Alta disponibilidad solo en plan de pago.** MSK, ALB, WAF y el soporte no están en el plan gratuito.
+- **Presupuesto.** Con plan de pago hay que crear un AWS Budget con alerta (por ejemplo a 150 $) para que nada
+  cobre por sorpresa.
+- **Titular.** Los créditos son de la cuenta: si el sistema es para un cliente, conviene que la cuenta sea suya
+  (o del partido) desde el principio, para no migrar después.
+- **m7i-flex** es una instancia "flexible" de 8 GB sin la potencia sostenida de una m7g. Para la carga medida
+  (11.544 peticiones en 40 s con 4 núcleos en casa) basta para pruebas; la noche electoral es mejor una VM de 16 GB
+  o la alta disponibilidad.
+
 ## Desglose
 
 Precios por mes completo (730 h), como referencia. Las cifras por día de arriba salen de estos mismos precios.
