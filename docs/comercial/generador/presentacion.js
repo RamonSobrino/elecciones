@@ -121,6 +121,14 @@ function definirLayouts() {
     slideNumber: { x: W - 1.1, y: 7.0, w: 0.5, h: 0.3, fontSize: 11, color: "CBD5E1", align: "right" },
   });
   pres.defineSlideMaster({
+    title: "DESTACADO", background: { color: C.text2 },
+    objects: [
+      { placeholder: { options: { name: "title", type: "title", x: MX, y: 0.35, w: CW, h: 0.85, fontSize: 34, bold: true, color: C.background1, align: "left", valign: "middle", margin: 0 }, text: "" } },
+      pieLayout("CBD5E1"),
+    ],
+    slideNumber: { x: W - 1.1, y: 7.0, w: 0.5, h: 0.3, fontSize: 11, color: "CBD5E1", align: "right" },
+  });
+  pres.defineSlideMaster({
     title: "CONTENIDO", background: { color: C.background2 },
     objects: [
       { placeholder: { options: { name: "title", type: "title", x: MX, y: 0.4, w: CW, h: 0.85, fontSize: 34, bold: true, color: C.text2, align: "left", valign: "middle", margin: 0 }, text: "" } },
@@ -140,6 +148,8 @@ async function construir() {
     candado: ["FaLock", HEX.blanco], sync: ["FaSyncAlt", HEX.blanco], camara: ["FaCamera", HEX.blanco], historial: ["FaHistory", HEX.blanco],
     capas: ["FaLayerGroup", HEX.blanco], orden: ["FaSortAmountDown", HEX.blanco], escudo: ["FaShieldAlt", HEX.blanco],
     check: ["FaCheckCircle", HEX.verde], cheque: ["FaCheck", HEX.blanco], usuarios: ["FaUsers", HEX.blanco], bd: ["FaDatabase", HEX.blanco],
+    mapa: ["FaMapMarkedAlt", HEX.blanco], puerta: ["FaDoorOpen", HEX.blanco], campana: ["FaBell", HEX.blanco],
+    linea: ["FaChartLine", HEX.blanco], semaforo: ["FaTrafficLight", HEX.blanco], carpeta: ["FaFolderOpen", HEX.blanco],
   };
   for (const [k, [n, c]] of Object.entries(lista)) ic[k] = await icono(n, c);
   const iconoChk = ic.check;
@@ -179,9 +189,9 @@ async function construir() {
   s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Producto" });
   s.addText("La solución: tres piezas que trabajan juntas", { placeholder: "title" });
   const sol = [
-    ["movil", "App del interventor", "Envía la participación y los escrutinios de su mesa, con foto del acta. Android; iPhone desde el navegador. Funciona sin cobertura.", C.accent1],
+    ["movil", "App del interventor", "Confirma la constitución, avisa de incidencias y envía participación y escrutinios, con foto del acta. Android; iPhone desde el navegador. Funciona sin cobertura.", C.accent1],
     ["servidor", "Servidor central", "Comprueba cada envío, evita duplicados y guarda el historial de correcciones.", C.accent2],
-    ["grafico", "Panel de coordinación", "Resultados en directo, reparto de escaños y concejales, mesas pendientes y gestión de usuarios. Se actualiza solo.", C.accent1],
+    ["grafico", "Panel de coordinación", "Resultados en directo, escaños y concejales, seguimiento de la jornada por zonas, mesas pendientes y usuarios. Se actualiza solo.", C.accent1],
   ];
   const cw3 = (CW - 2 * 0.4) / 3;
   sol.forEach(([i, t, d, col], n) => {
@@ -191,58 +201,174 @@ async function construir() {
     s.addText(t, { x: x + 0.3, y: y + 2.0, w: cw3 - 0.6, h: 0.55, fontSize: 24, bold: true, color: C.text2, align: "center", margin: 0, isTextBox: true, objectName: "Título " + t });
     s.addText(d, { x: x + 0.35, y: y + 2.7, w: cw3 - 0.7, h: 2.0, fontSize: 16, color: C.text1, valign: "top", margin: 0, isTextBox: true, objectName: "Texto " + t });
   });
-  s.addNotes("La solución son tres piezas. La app del interventor, que envía los datos de su mesa incluso sin cobertura. El servidor central, que valida cada dato, evita duplicados y conserva el historial. Y el panel de coordinación, que se actualiza solo y muestra resultados, escaños y mesas pendientes.");
+  s.addNotes("La solución son tres piezas. La app del interventor, que envía los datos de su mesa incluso sin cobertura. El servidor central, que valida cada dato, evita duplicados y conserva el historial. Y el panel de coordinación, que se actualiza solo y muestra resultados, escaños, seguimiento de la jornada por zonas y mesas pendientes.");
 
-  // 4. Jornada
+  // 4. Por qué elegir (destacada)
+  s = pres.addSlide({ masterName: "DESTACADO", sectionTitle: "Producto" });
+  s.addText("Por qué elegir Interventores Asturias", { placeholder: "title" });
+  s.addText("Para un partido o agrupación que quiere sus datos la misma noche.", { x: MX, y: 1.3, w: CW, h: 0.45, fontSize: 18, italic: true, color: C.accent5, margin: 0, isTextBox: true, objectName: "Entradilla" });
+  const razones = [
+    ["Especialista en la noche electoral", "No es un CRM genérico de campaña: está hecho para esa noche."],
+    ["Datos validados en origen", "Votantes dentro del censo, sumas que cuadran, sin duplicados, historial y dato fijado por coordinación."],
+    ["Escaños en directo", "D'Hondt autonómico por circunscripción (barrera del 3 %) y concejales por ayuntamiento (5 %)."],
+    ["Dos escrutinios por mesa", "Autonómico y municipal, en elecciones concurrentes."],
+    ["Funciona sin cobertura", "Cola en el móvil y reenvío automático al recuperar señal."],
+    ["Probado a escala real", "1.443 mesas oficiales: 13.033 peticiones en 72 s, sin errores."],
+    ["Protección de datos (RGPD)", "Datos mínimos, acceso por perfil y zona, claves sin email ni SMS, fotos sin salir a terceros ni a IA externa."],
+    ["Organización territorial real", "18 zonas de las Juntas Electorales de Zona y un coordinador por zona."],
+  ];
+  const rw = (CW - 3 * 0.25) / 4, rh = 2.35;
+  razones.forEach(([t, d], n) => {
+    const x = MX + (n % 4) * (rw + 0.25), y = 2.0 + Math.floor(n / 4) * (rh + 0.25);
+    tarjeta(s, x, y, rw, rh, t);
+    s.addShape(pres.ShapeType.ellipse, { x: x + 0.2, y: y + 0.2, w: 0.5, h: 0.5, fill: { color: C.accent3 }, line: { color: C.accent3, width: 0 }, objectName: "Número razón " + (n + 1) });
+    s.addText(String(n + 1), { x: x + 0.2, y: y + 0.2, w: 0.5, h: 0.5, fontSize: 17, bold: true, color: C.background1, align: "center", valign: "middle", margin: 0, isTextBox: true, objectName: "Cifra razón " + (n + 1) });
+    s.addText(t, { x: x + 0.8, y: y + 0.15, w: rw - 0.95, h: 0.6, fontSize: 14, bold: true, color: C.text2, valign: "middle", margin: 0, isTextBox: true, objectName: "Título razón " + (n + 1) });
+    s.addText(d, { x: x + 0.2, y: y + 0.9, w: rw - 0.4, h: rh - 1.05, fontSize: 14, color: C.text1, valign: "top", margin: 0, isTextBox: true, objectName: "Texto razón " + (n + 1) });
+  });
+  s.addNotes("Esta es la diapositiva clave para decidir. Primera razón: es un especialista en la noche electoral, no un CRM genérico de campaña. Segunda: los datos se validan en origen, así que no entran cifras que no cuadran. Tercera: escaños en directo con D'Hondt y las barreras legales. Cuarta: dos escrutinios por mesa, autonómico y municipal, porque las elecciones son concurrentes. Quinta: funciona sin cobertura. Sexta: está probado con la simulación de las 1.443 mesas oficiales, 13.033 peticiones en 72 segundos sin errores. Séptima: protección de datos sólida, con datos personales mínimos, acceso por perfil y zona, y las fotos de actas sin salir a servicios de terceros ni a inteligencia artificial externa. Octava: organización territorial real, con las zonas de las Juntas Electorales de Zona y un coordinador por zona.");
+
+  // 5. Jornada
   s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Producto" });
   s.addText("La jornada electoral, hora a hora", { placeholder: "title" });
-  const hitos = [["12:00", "Participación"], ["14:00", "Participación"], ["16:00", "Participación"], ["18:00", "Participación"], ["20-22 h", "Escrutinios"]];
-  const ancho = CW / 5;
-  const yLinea = 2.55;
-  s.addShape(pres.ShapeType.line, { x: MX + ancho / 2, y: yLinea, w: ancho * 4, h: 0, line: { color: C.accent1, width: 3 }, objectName: "Línea de tiempo" });
+  const hitos = [["8-9:30", "Constitución"], ["12", "Participación"], ["14", "Participación"], ["16", "Participación"], ["18", "Participación"], ["20-22", "Escrutinios"]];
+  const ancho = CW / 6;
+  const yLinea = 2.4;
+  s.addShape(pres.ShapeType.line, { x: MX + ancho / 2, y: yLinea, w: ancho * 5, h: 0, line: { color: C.accent1, width: 3 }, objectName: "Línea de tiempo" });
   hitos.forEach(([h, t], n) => {
     const cx = MX + ancho * n + ancho / 2;
-    const ult = n === 4;
-    const d = ult ? 1.1 : 0.9;
-    s.addShape(pres.ShapeType.ellipse, { x: cx - d / 2, y: yLinea - d / 2, w: d, h: d, fill: { color: ult ? C.accent3 : C.accent1 }, line: { color: C.background2, width: 3 }, objectName: "Hito " + h });
-    s.addText(ult ? "20-22" : h.replace(":00", ""), { x: cx - d / 2, y: yLinea - d / 2, w: d, h: d, fontSize: ult ? 20 : 20, bold: true, color: C.background1, align: "center", valign: "middle", margin: 0, isTextBox: true, objectName: "Hora " + h });
-    s.addText(ult ? "Tras el cierre" : "horas", { x: cx - 0.9, y: yLinea + d / 2 + 0.1, w: 1.8, h: 0.3, fontSize: 13, color: C.accent4, align: "center", margin: 0, isTextBox: true, objectName: "Etiqueta " + h });
+    const esp = n === 0 || n === 5;
+    const d = 1.0;
+    s.addShape(pres.ShapeType.ellipse, { x: cx - d / 2, y: yLinea - d / 2, w: d, h: d, fill: { color: n === 5 ? C.accent3 : (n === 0 ? C.accent2 : C.accent1) }, line: { color: C.background2, width: 3 }, objectName: "Hito " + h });
+    s.addText(h, { x: cx - d / 2, y: yLinea - d / 2, w: d, h: d, fontSize: esp ? 16 : 22, bold: true, color: C.background1, align: "center", valign: "middle", margin: 0, isTextBox: true, objectName: "Hora " + h });
+    s.addText(n === 0 ? "de la mañana" : (n === 5 ? "tras el cierre" : "horas"), { x: cx - 0.9, y: yLinea + d / 2 + 0.08, w: 1.8, h: 0.3, fontSize: 13, color: C.accent4, align: "center", margin: 0, isTextBox: true, objectName: "Etiqueta " + h });
   });
-  // Tarjetas descriptivas
-  const yc = 3.9;
-  tarjeta(s, MX, yc, ancho * 4 - 0.2, 1.75, "participación");
-  s.addText([
-    { text: "Participación", options: { bold: true, fontSize: 20, color: C.accent1, breakLine: true } },
-    { text: "El interventor envía los votantes de su mesa. Es común a autonómicas y municipales. Coordinación ve la participación por hora en Asturias, circunscripción, concejo y mesa, y qué mesas no han informado.", options: { fontSize: 15, color: C.text1 } },
-  ], { x: MX + 0.3, y: yc + 0.15, w: ancho * 4 - 0.8, h: 1.45, valign: "top", margin: 0, isTextBox: true, objectName: "Texto participación" });
-  const xe = MX + ancho * 4;
-  tarjeta(s, xe, yc, ancho, 1.75 + 0.9, "escrutinio", C.background1);
-  s.addText([
-    { text: "Escrutinios", options: { bold: true, fontSize: 20, color: C.accent3, breakLine: true } },
-    { text: "Autonómico y municipal, con foto del acta.", options: { fontSize: 15, color: C.text1 } },
-  ], { x: xe + 0.2, y: yc + 0.15, w: ancho - 0.4, h: 2.3, valign: "top", margin: 0, isTextBox: true, objectName: "Texto escrutinios" });
-  s.addText("Correcciones en cualquier momento: quedan como versión nueva y coordinación puede fijar un dato.", {
-    x: MX, y: 5.85, w: ancho * 4 - 0.2, h: 0.7, fontSize: 15, italic: true, color: C.accent1, margin: 0, valign: "middle", isTextBox: true, objectName: "Nota correcciones",
+  const yc = 3.75, hc = 2.15;
+  const card = (x, w, tit, col, txt, nom) => {
+    tarjeta(s, x, yc, w, hc, nom);
+    s.addText([
+      { text: tit, options: { bold: true, fontSize: 18, color: col, breakLine: true } },
+      { text: txt, options: { fontSize: 13, color: C.text1 } },
+    ], { x: x + 0.2, y: yc + 0.12, w: w - 0.4, h: hc - 0.24, valign: "top", margin: 0, isTextBox: true, objectName: "Texto " + nom });
+  };
+  card(MX, ancho - 0.1, "Constitución", C.accent2, "El interventor confirma si la mesa se ha constituido y a qué hora, con foto del acta.", "constitución");
+  card(MX + ancho, ancho * 4 - 0.1, "Participación", C.accent1, "Los votantes de la mesa, común a autonómicas y municipales. Coordinación la ve por hora en Asturias, circunscripción, concejo y mesa, comparada con las Autonómicas 2023, y sabe qué mesas no han informado.", "participación");
+  card(MX + ancho * 5, ancho, "Escrutinios", C.accent3, "Autonómico y municipal, con foto del acta.", "escrutinios");
+  s.addText("En cualquier momento: incidencias desde la mesa y correcciones (quedan como versión nueva; coordinación puede fijar un dato).", {
+    x: MX, y: 6.1, w: CW, h: 0.6, fontSize: 15, italic: true, color: C.accent1, margin: 0, valign: "middle", isTextBox: true, objectName: "Nota incidencias",
   });
-  s.addNotes("La jornada tiene dos momentos. Durante el día, a las 12, 14, 16 y 18 horas, cada interventor envía los votantes de su mesa. Tras el cierre, con el pico entre las 20 y las 22 horas, envía el escrutinio autonómico y el municipal junto con la foto del acta. Cualquier error se corrige enviando una versión nueva.");
+  s.addNotes("La jornada empieza por la mañana: entre las 8 y las 9:30 el interventor confirma si su mesa se ha constituido. A las 12, 14, 16 y 18 horas envía los votantes de su mesa. Tras el cierre, con el pico entre las 20 y las 22 horas, envía el escrutinio autonómico y el municipal con la foto del acta. En cualquier momento puede avisar de una incidencia o corregir un dato enviando una versión nueva.");
+
+  // 6. Seguimiento de la jornada
+  s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Producto" });
+  s.addText("Seguimiento de la jornada", { placeholder: "title" });
+  const seg = [
+    ["mapa", "Coordinadores por zona", "18 zonas de las Juntas Electorales de Zona, editables. Cada coordinador ve y gestiona solo lo suyo."],
+    ["puerta", "Mesa constituida", "El interventor confirma la constitución desde el móvil; coordinación ve cuántas faltan."],
+    ["campana", "Incidencias en directo", "Con estado (abierta, en gestión, resuelta) y respuesta al interventor."],
+    ["linea", "Participación frente a 2023", "Las 14 y 18 h frente al avance oficial de toda Asturias; el cierre, por concejo."],
+    ["semaforo", "Semáforo de cobertura", "Mesas sin interventor, solo con apoderado o con interventor que no ha entrado."],
+    ["carpeta", "Documentos", "Actas de escrutinio y de constitución, fotos de incidencias y otros papeles."],
+  ];
+  const sw3 = (CW - 2 * 0.3) / 3, sh3 = 2.55;
+  seg.forEach(([i, t, d], n) => {
+    const x = MX + (n % 3) * (sw3 + 0.3), y = 1.5 + Math.floor(n / 3) * (sh3 + 0.3);
+    tarjeta(s, x, y, sw3, sh3, t);
+    circuloIcono(s, ic[i], x + 0.3, y + 0.3, 0.8, C.accent2, t);
+    s.addText(t, { x: x + 1.3, y: y + 0.3, w: sw3 - 1.5, h: 0.8, fontSize: 19, bold: true, color: C.text2, valign: "middle", margin: 0, isTextBox: true, objectName: "Título " + t });
+    s.addText(d, { x: x + 0.3, y: y + 1.3, w: sw3 - 0.6, h: 1.15, fontSize: 15, color: C.text1, valign: "top", margin: 0, isTextBox: true, objectName: "Texto " + t });
+  });
+  s.addNotes("Además de los resultados, coordinación sigue cómo va la jornada. Hay coordinadores por zona: las 18 zonas de las Juntas Electorales de Zona, que se pueden editar, y cada coordinador ve solo sus mesas, usuarios, incidencias y documentos. Se confirma la constitución de cada mesa. Las incidencias llegan en directo con su estado y se responde al interventor. La participación se compara con las Autonómicas 2023 a la misma hora: a las 14 y 18 horas frente al avance oficial de toda Asturias, y el cierre por concejo. El semáforo de cobertura señala mesas sin interventor, solo con apoderado o con interventor que aún no ha entrado. Y todos los documentos están a mano.");
+
+  // 7. Jornada en el panel
+  s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Producto" });
+  s.addText("La pestaña Jornada, de un vistazo", { placeholder: "title" });
+  const b7j = await captura(s, "jornada.jpg", MX, 1.5, 7.9, 4.6, "Captura Jornada", "Pestaña Jornada del panel de coordinación");
+  pie(s, "Simulación con datos aleatorios", b7j.x, b7j.y + b7j.h + 0.2, b7j.w);
+  const llj = [
+    ["Constitución de mesas", "Constituidas, no constituidas y sin dato, por zona, concejo y mesa."],
+    ["Cobertura de mesas", "Verde, ámbar y rojo, con nombre y teléfono para llamar."],
+    ["Frente a Autonómicas 2023", "Participación a cada hora; sin referencia oficial, el panel lo indica."],
+  ];
+  const xj = 8.85, wj = W - MX - xj;
+  llj.forEach(([t, d], n) => {
+    const y = 1.5 + n * 1.6;
+    tarjeta(s, xj, y, wj, 1.4, t);
+    s.addText([
+      { text: t, options: { bold: true, fontSize: 17, color: C.accent2, breakLine: true } },
+      { text: d, options: { fontSize: 13, color: C.text1 } },
+    ], { x: xj + 0.2, y: y + 0.1, w: wj - 0.4, h: 1.2, valign: "middle", margin: 0, isTextBox: true, objectName: "Llamada " + t });
+  });
+  s.addNotes("Esta es la pestaña Jornada. Arriba, la constitución de las mesas: cuántas están constituidas, cuántas no y de cuántas no hay dato. A su lado, la cobertura con el semáforo, y las incidencias por estado. Debajo, la participación a cada hora frente a las Autonómicas 2023. Para las 12 y las 16 horas no hay referencia oficial y el panel lo dice. La captura es de una simulación.");
+
+  // 8. Zonas
+  s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Producto" });
+  s.addText("Coordinadores por zona", { placeholder: "title" });
+  const b8z = await captura(s, "zonas.jpg", MX, 1.5, 7.0, 4.7, "Captura Zonas", "Zonas: las 18 Juntas Electorales de Zona con sus concejos");
+  pie(s, "Simulación con datos aleatorios", b8z.x, b8z.y + b8z.h + 0.2, b8z.w);
+  const xz = 8.0, wz = W - MX - xz;
+  s.addText("18", { x: xz, y: 1.45, w: wz, h: 1.0, fontSize: 60, bold: true, color: C.accent3, margin: 0, isTextBox: true, objectName: "Cifra 18" });
+  s.addText("zonas, las Juntas Electorales de Zona", { x: xz, y: 2.45, w: wz, h: 0.5, fontSize: 17, bold: true, color: C.text2, margin: 0, isTextBox: true, objectName: "Leyenda 18" });
+  viñetas(s, [
+    "Editables desde el panel: renombrar, crear, mover concejos y restablecer",
+    "Cada coordinador ve y gestiona solo sus mesas, usuarios, incidencias y documentos",
+    "Fuera de su zona no accede a nada",
+    "Coordinación central lo ve todo",
+  ], xz, 3.2, wz, 3.3, 16);
+  s.addNotes("La organización territorial es real: partimos de las 18 Juntas Electorales de Zona de Asturias, con sus concejos, y se pueden editar desde el panel. Cada coordinador de zona ve y gestiona solo sus mesas, sus usuarios, sus incidencias y sus documentos; fuera de su zona no accede a nada. La coordinación central lo ve todo.");
+
+  // 9. Incidencias y documentos
+  s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Producto" });
+  s.addText("Incidencias y documentos en directo", { placeholder: "title" });
+  const colw = (CW - 0.5) / 2;
+  const bi = await captura(s, "incidencias.jpg", MX, 1.45, colw, 3.7, "Captura incidencias", "Lista de incidencias en directo");
+  pie(s, "Simulación con datos aleatorios", bi.x, bi.y + bi.h + 0.15, bi.w);
+  const bd = await captura(s, "documentos.jpg", MX + colw + 0.5, 1.45, colw, 3.7, "Captura documentos", "Cuadrícula de documentos");
+  pie(s, "Simulación con datos aleatorios", bd.x, bd.y + bd.h + 0.15, bd.w);
+  viñetas(s, [
+    [ "Incidencias: ", "el interventor avisa desde el móvil; coordinación cambia el estado y responde." ],
+    [ "Aviso visible ", "de las abiertas de gravedad alta; cada cambio queda en el historial." ],
+  ], MX, 5.65, colw, 1.2, 15);
+  viñetas(s, [
+    [ "Documentos: ", "actas de escrutinio y de constitución, fotos de incidencias y otros papeles." ],
+    [ "Filtros y visor ", "por zona, concejo, mesa y tipo, para coordinación central y de zona." ],
+  ], MX + colw + 0.5, 5.65, colw, 1.2, 15);
+  s.addNotes("A la izquierda, las incidencias: el interventor avisa desde el móvil con categoría, gravedad, descripción y fotos; coordinación las ve en directo, las pasa a en gestión o resuelta y responde, y el interventor lee la respuesta. Las abiertas de gravedad alta se avisan de forma visible y cada cambio queda en el historial. A la derecha, los documentos: actas, fotos de incidencias y otros papeles de todas las mesas, con filtros y visor, visibles para la coordinación central y la de zona, cada una con lo suyo.");
 
   // 5. App
   s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Producto" });
   s.addText("App del interventor y del apoderado", { placeholder: "title" });
   viñetas(s, [
     [ "Acceso con usuario y contraseña: ", "ve su mesa; el apoderado, todas las de sus concejos." ],
+    [ "Constitución e incidencias: ", "confirma la mesa y avisa a coordinación, con fotos." ],
     [ "Formularios guiados: ", "participación a las 12, 14, 16 y 18 h y los dos escrutinios." ],
     [ "Foto del acta original ", "en cada escrutinio, enviada al servidor central." ],
     [ "Validación antes de enviar: ", "los votantes no superan el censo y las sumas cuadran." ],
     [ "Estado de cada envío: ", "aceptado, guardado o rechazado, con el motivo." ],
     [ "Android con APK; ", "iPhone desde el navegador, sin App Store." ],
-  ], MX, 1.7, 8.3, 5.0, 21);
+  ], MX, 1.6, 8.3, 5.2, 19);
   const px = 9.6, py = 1.4, pw = 2.5, ph = 5.1;
   s.addShape(pres.ShapeType.roundRect, { x: px, y: py, w: pw, h: ph, rectRadius: 0.3, fill: { color: C.text2 }, line: { color: C.text2, width: 0 }, shadow: sombra(), objectName: "Marco de móvil" });
   const bm = await ajustar("movil-panel.jpg", px + 0.14, py + 0.3, pw - 0.28, ph - 0.6);
   s.addImage({ path: path.join(IMG, "movil-panel.jpg"), x: bm.x, y: bm.y, w: bm.w, h: bm.h, altText: "Panel de coordinación consultado desde el móvil", objectName: "Captura móvil" });
   pie(s, "Panel en el móvil. Simulación con datos aleatorios", px - 0.55, py + ph + 0.12, pw + 1.1, false, "center");
   s.addNotes("El interventor entra con su usuario y ve su mesa; el apoderado ve todas las de sus concejos. Los formularios le guían y comprueban los datos antes de enviar. Cada escrutinio lleva la foto del acta original. En Android se instala el APK y en iPhone funciona desde el navegador. A la derecha, el panel consultado desde un móvil.");
+
+  // Así se ve: móvil
+  s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Producto" });
+  s.addText("Así se ve: la app en el móvil", { placeholder: "title" });
+  const bmp = await captura(s, "movil-pantallas.jpg", MX, 1.45, 6.9, 5.0, "Captura pantallas móvil", "Tres pantallas de la app del interventor");
+  pie(s, "Mi mesa, constitución e incidencias. Simulación", bmp.x, bmp.y + bmp.h + 0.2, bmp.w);
+  const telefonos = [["movil-constitucion.jpg", "Constitución con foto del acta"], ["movil-incidencia.jpg", "Nueva incidencia"]];
+  for (let n = 0; n < 2; n++) {
+    const px2 = 7.95 + n * 2.6, py2 = 1.45, pw2 = 2.3, ph2 = 4.55;
+    s.addShape(pres.ShapeType.roundRect, { x: px2, y: py2, w: pw2, h: ph2, rectRadius: 0.25, fill: { color: C.text2 }, line: { color: C.text2, width: 0 }, shadow: sombra(), objectName: "Marco de móvil " + (n + 1) });
+    const bb = await ajustar(telefonos[n][0], px2 + 0.14, py2 + 0.3, pw2 - 0.28, ph2 - 0.6);
+    s.addImage({ path: path.join(IMG, telefonos[n][0]), x: bb.x, y: bb.y, w: bb.w, h: bb.h, altText: telefonos[n][1], objectName: "Captura móvil " + (n + 1) });
+    s.addText(telefonos[n][1], { x: px2 - 0.1, y: py2 + ph2 + 0.12, w: pw2 + 0.2, h: 0.5, fontSize: 12, italic: true, align: "center", valign: "top", margin: 0, color: C.accent4, isTextBox: true, objectName: "Pie móvil " + (n + 1) });
+  }
+  s.addText("Simulación con datos aleatorios", { x: 7.95, y: 6.65, w: 4.9, h: 0.3, fontSize: 11, italic: true, align: "center", margin: 0, color: C.accent4, isTextBox: true, objectName: "Pie simulación" });
+  s.addNotes("Así se ve la app en el móvil. A la izquierda, tres pantallas: Mi mesa con las participaciones y escrutinios, la constitución de la mesa con foto del acta, y las incidencias con la respuesta de coordinación y otros documentos. A la derecha, la confirmación de constitución y el formulario de nueva incidencia con categoría, gravedad, descripción y foto. Son capturas de una simulación.");
 
   // 6. Sin cobertura
   s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Producto" });
@@ -324,11 +450,11 @@ async function construir() {
   pie(s, "Simulación con datos aleatorios", b9.x, b9.y + b9.h + 0.2, b9.w);
   const xr = 7.2, wr = W - MX - xr;
   viñetas(s, [
-    [ "Pendientes: ", "qué mesas faltan y en qué concejos, para llamar a quien corresponda." ],
+    [ "Árbol de mesas: ", "con constitución, cobertura e incidencias abiertas." ],
+    [ "Pendientes: ", "qué mesas faltan (incluida la constitución), para llamar." ],
     [ "Edición bloqueante: ", "coordinación corrige un dato y lo fija." ],
     [ "Gestión de usuarios: ", "altas, mesas asignadas y claves temporales." ],
-    [ "Foto del acta ", "de cada escrutinio, en el servidor central." ],
-  ], xr, 1.5, wr, 2.9, 16);
+      ], xr, 1.5, wr, 2.9, 16);
   const b9b = await captura(s, "pendientes.jpg", xr, 4.55, wr, 1.7, "Captura pendientes", "Mesas pendientes por tipo de dato");
   pie(s, "Simulación con datos aleatorios", b9b.x, b9b.y + b9b.h + 0.15, b9b.w);
   s.addNotes("Coordinación no solo mira: controla. Ve el árbol de mesas con su local y dirección, y la lista de pendientes para llamar a quien falta. Puede corregir un dato y fijarlo, de forma que el interventor ya no lo sobrescriba, y gestiona los usuarios y las mesas asignadas. La foto del acta de cada escrutinio queda en el servidor central.");
@@ -354,45 +480,15 @@ async function construir() {
     s.addText(t, { x: x + 1.3, y: y + 0.3, w: w - 1.6, h: 0.8, fontSize: 20, bold: true, color: C.text2, valign: "middle", margin: 0, isTextBox: true, objectName: "Título " + t });
     s.addText(d, { x: x + 0.3, y: y + 1.25, w: w - 0.6, h: 1.0, fontSize: 15, color: C.text1, valign: "top", margin: 0, isTextBox: true, objectName: "Texto " + t });
   });
-  s.addNotes("La fiabilidad es lo que importa esa noche. Entre la recepción y la base de datos hay una cola de mensajes, Kafka, que absorbe el pico. Los datos de cada mesa se procesan en orden, no hay duplicados ni pérdidas y las correcciones se guardan como versiones. Si hace falta más capacidad, se añaden instancias.");
+  s.addNotes("La fiabilidad es lo que importa esa noche. Entre la recepción y la base de datos hay una cola de mensajes, Kafka, que absorbe el pico. Los datos de cada mesa se procesan en orden, no hay duplicados ni pérdidas y las correcciones se guardan como versiones. Si hace falta más capacidad, se añaden instancias. El recorrido de un dato: la app envía a la API de ingesta, que valida y responde con un 202; pasa por Kafka con la mesa como clave; los consumidores lo guardan en PostgreSQL y el panel lo recibe en directo. El móvil nunca habla con Kafka.");
 
-  // 11. Arquitectura
-  s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Confianza" });
-  s.addText("Arquitectura", { placeholder: "title" });
-  const arq = [
-    ["App móvil", "Cola local en el móvil; UUID por envío"],
-    ["API de ingesta", "Valida y responde 202"],
-    ["Kafka", "Tema envios.entrada; clave = mesa; 6 particiones"],
-    ["Consumidores", "Hasta 6 en paralelo"],
-    ["PostgreSQL", "Datos e historial de versiones"],
-    ["Panel", "Actualización en directo (SSE)"],
-  ];
-  const aw = 1.6, ag = (CW - 6 * aw) / 5, ay = 1.9, ah = 1.2;
-  arq.forEach(([t, d], n) => {
-    const x = MX + n * (aw + ag);
-    const col = n === 2 ? C.accent3 : (n % 2 === 0 ? C.accent1 : C.accent2);
-    s.addShape(pres.ShapeType.roundRect, { x, y: ay, w: aw, h: ah, rectRadius: 0.1, fill: { color: col }, line: { color: col, width: 0 }, shadow: sombra(), objectName: "Caja " + t });
-    s.addText(t, { x, y: ay, w: aw, h: ah, fontSize: 16, bold: true, color: C.background1, align: "center", valign: "middle", margin: 4, isTextBox: true, objectName: "Texto " + t });
-    s.addText(d, { x: x - ag / 2 + 0.05, y: ay + ah + 0.15, w: aw + ag - 0.1, h: 1.0, fontSize: 13, color: C.text1, align: "center", valign: "top", margin: 0, isTextBox: true, objectName: "Descripción " + t });
-    if (n < 5) s.addShape(pres.ShapeType.rightArrow, { x: x + aw + 0.07, y: ay + ah / 2 - 0.17, w: ag - 0.14, h: 0.34, fill: { color: C.text2 }, line: { color: C.text2, width: 0 }, objectName: "Flecha " + (n + 1) });
-  });
-  // cola de rechazados bajo Kafka
-  const kx = MX + 2 * (aw + ag);
-  s.addShape(pres.ShapeType.downArrow, { x: kx + aw / 2 - 0.17, y: 4.3, w: 0.34, h: 0.45, fill: { color: C.accent3 }, line: { color: C.accent3, width: 0 }, objectName: "Flecha rechazados" });
-  s.addShape(pres.ShapeType.roundRect, { x: kx - 0.3, y: 4.85, w: aw + 0.6, h: 0.75, rectRadius: 0.1, fill: { color: C.background1 }, line: { color: C.accent3, width: 1.5 }, objectName: "Caja rechazados" });
-  s.addText("envios.rechazados", { x: kx - 0.3, y: 4.85, w: aw + 0.6, h: 0.75, fontSize: 14, bold: true, color: C.text2, align: "center", valign: "middle", margin: 0, isTextBox: true, objectName: "Texto rechazados" });
-  s.addText("El móvil nunca habla con Kafka: consulta el estado de su envío al servidor (aceptado, guardado o rechazado).", {
-    x: MX, y: 5.95, w: CW, h: 0.6, fontSize: 16, italic: true, color: C.accent1, margin: 0, valign: "middle", isTextBox: true, objectName: "Nota arquitectura",
-  });
-  s.addNotes("El recorrido de un dato es sencillo. La app envía a la API de ingesta, que lo valida y responde enseguida con un 202. El dato pasa por Kafka, con la mesa como clave para mantener el orden, y unos consumidores lo guardan en PostgreSQL. El panel lo recibe en directo. Lo rechazado va a una cola aparte para revisarlo.");
-
-  // 12. Cifras
+  // Cifras
   s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Confianza" });
   s.addText("Probado a escala real", { placeholder: "title" });
   const cif = [
-    ["1.443", "mesas", "Con sus locales y direcciones oficiales (BOPA núm. 197, 12-10-2026)."],
-    ["8.658", "envíos", "Cuatro participaciones y dos escrutinios por mesa."],
-    ["72 s", "hasta escrutar todo", "Desde el primer envío hasta las 1.443 mesas escrutadas en el panel, con PostgreSQL y tres paneles abiertos, en un equipo de 4 núcleos."],
+    ["1.443", "mesas oficiales", "Con sus locales y direcciones (BOPA núm. 197, 12-10-2026), en 78 concejos y 3 circunscripciones."],
+    ["13.033", "peticiones", "1.443 interventores: constitución, documentos, incidencias, cuatro participaciones y dos escrutinios."],
+    ["72 s", "sin errores", "La jornada completa, con PostgreSQL, en un equipo de 16 núcleos donde comparten máquina el simulador, Kafka y la base de datos."],
     ["46 ms", "mediana del panel", "Respuesta del panel durante la simulación en el servidor de prueba."],
   ];
   const kw = (CW - 3 * 0.3) / 4;
@@ -403,24 +499,25 @@ async function construir() {
     s.addText(u, { x: x + 0.2, y: y + 1.45, w: kw - 0.4, h: 0.5, fontSize: 18, bold: true, color: C.text2, align: "center", valign: "middle", margin: 0, isTextBox: true, objectName: "Unidad " + n });
     s.addText(d, { x: x + 0.25, y: y + 2.05, w: kw - 0.5, h: 2.0, fontSize: 14, color: C.text1, align: "center", valign: "top", margin: 0, isTextBox: true, objectName: "Leyenda " + n });
   });
-  s.addText("Simulación de la jornada completa: 1.443 interventores, 78 concejos y 3 circunscripciones. Con la base de datos en memoria, 59 s.", {
-    x: MX, y: 6.1, w: CW, h: 0.6, fontSize: 15, color: C.accent4, margin: 0, valign: "middle", isTextBox: true, objectName: "Nota cifras",
+  s.addText("Medida anterior, solo con participación y escrutinios (8.658 envíos): 72 s hasta tener las 1.443 mesas escrutadas en el panel, en un equipo de 4 núcleos; con la base de datos en memoria, 59 s.", {
+    x: MX, y: 6.05, w: CW, h: 0.7, fontSize: 14, color: C.accent4, margin: 0, valign: "middle", isTextBox: true, objectName: "Nota cifras",
   });
-  s.addNotes("No es una promesa, está medido. Simulamos la jornada completa: 1.443 interventores enviando 8.658 envíos. En 72 segundos desde el primer envío estaban las 1.443 mesas escrutadas en el panel, y el panel respondía con una mediana de 46 milisegundos. Es un servidor de prueba de 4 núcleos.");
+  s.addNotes("No es una promesa, está medido. Simulamos la jornada completa con las 1.443 mesas oficiales y 1.443 interventores: 13.033 peticiones, entre constitución, documentos, incidencias, cuatro participaciones y dos escrutinios, en 72 segundos y sin errores. Es una prueba en un equipo de 16 núcleos donde conviven el simulador, Kafka y la base de datos. La medida anterior, solo con participación y escrutinios, fue de 8.658 envíos en 72 segundos en un equipo de 4 núcleos. El panel respondía con una mediana de 46 milisegundos.");
 
   // 13. Seguridad y tecnología
   s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Confianza" });
   s.addText("Seguridad y tecnología", { placeholder: "title" });
   const lw = 5.9;
   circuloIcono(s, ic.candado, MX, 1.5, 0.7, C.accent1, "Seguridad");
-  s.addText("Seguridad y control de acceso", { x: MX + 0.9, y: 1.5, w: lw - 0.9, h: 0.7, fontSize: 20, bold: true, color: C.text2, valign: "middle", margin: 0, isTextBox: true, objectName: "Cabecera seguridad" });
+  s.addText("Protección de datos y acceso (RGPD)", { x: MX + 0.9, y: 1.5, w: lw - 0.9, h: 0.7, fontSize: 20, bold: true, color: C.text2, valign: "middle", margin: 0, isTextBox: true, objectName: "Cabecera seguridad" });
   viñetas(s, [
-    "Tres perfiles: interventor (como mucho una mesa), apoderado (sus concejos) y coordinación",
+    "Cuatro perfiles: interventor, apoderado, coordinador de zona y coordinación central",
+    "Datos personales mínimos; acceso por perfil y por zona",
     "Cada envío se autoriza en el servidor: nadie envía datos de una mesa ajena",
-    "Contraseñas cifradas (BCrypt); claves temporales con cambio obligatorio",
-    "Usuarios desactivables al momento",
-    "Acceso por HTTPS o red local; ninguna clave en el código",
-  ], MX, 2.45, lw, 4.3, 17);
+    "Contraseñas cifradas; claves temporales sin email ni SMS, con cambio obligatorio",
+    "Fotos de actas sin salir a servicios de terceros ni a IA externa",
+    "Historial auditable; usuarios desactivables al momento",
+  ], MX, 2.45, lw, 4.3, 16);
   const tx = MX + lw + 0.5, tw = W - MX - tx;
   circuloIcono(s, ic.bd, tx, 1.5, 0.7, C.accent2, "Tecnología");
   s.addText("Tecnología abierta y estándar", { x: tx + 0.9, y: 1.5, w: tw - 0.9, h: 0.7, fontSize: 20, bold: true, color: C.text2, valign: "middle", margin: 0, isTextBox: true, objectName: "Cabecera tecnología" });
@@ -442,18 +539,18 @@ async function construir() {
   ]));
   s.addTable(rows, { x: tx, y: 2.45, w: tw, colW: [1.5, tw - 1.5], rowH: 0.52, border: { type: "solid", color: C.accent6, pt: 0.5 }, margin: [0.04, 0.1, 0.04, 0.1], objectName: "Tabla tecnología" });
   s.addText("Sin dependencia de un proveedor concreto.", { x: tx, y: 6.45, w: tw, h: 0.35, fontSize: 14, italic: true, color: C.accent1, margin: 0, isTextBox: true, objectName: "Nota tecnología" });
-  s.addNotes("Hay tres perfiles: interventor, apoderado y coordinación, y cada envío se autoriza en el servidor, de modo que nadie puede enviar datos de una mesa que no le corresponde. Las contraseñas van cifradas y las claves temporales obligan a cambiarlas. En tecnología usamos piezas abiertas y estándar, sin depender de un proveedor concreto.");
+  s.addNotes("Hay cuatro perfiles: interventor, apoderado, coordinador de zona y coordinación central, con datos personales mínimos y acceso por perfil y por zona. Cada envío se autoriza en el servidor. Las contraseñas van cifradas, las claves temporales no se envían por email ni SMS y obligan a cambiarlas, las fotos de actas no salen a servicios de terceros ni a inteligencia artificial externa y el historial es auditable. En tecnología usamos piezas abiertas y estándar, sin depender de un proveedor concreto.");
 
   // 14. Implantación y modalidades
   pres.addSection({ title: "Cierre" });
   s = pres.addSlide({ masterName: "CONTENIDO", sectionTitle: "Cierre" });
   s.addText("Implantación y modalidades", { placeholder: "title" });
   const pasos = [
-    ["Carga de datos", "Mesas, locales y censo; candidaturas autonómicas y municipales."],
-    ["Usuarios", "Alta de interventores y apoderados y asignación de mesas."],
+    ["Carga de datos", "Mesas, locales y censo; candidaturas autonómicas y municipales; zonas."],
+    ["Usuarios", "Alta de interventores, apoderados y coordinadores de zona; asignación de mesas."],
     ["Ensayo general", "Simulación completa de la jornada y formación."],
     ["Jornada electoral", "Seguimiento en directo y soporte técnico."],
-    ["Cierre", "Conservación de datos, actas e historial de envíos."],
+    ["Cierre", "Conservación de datos, actas, documentos e historial de envíos."],
   ];
   const sw = (CW - 4 * 0.2) / 5;
   pasos.forEach(([t, d], n) => {
@@ -477,8 +574,8 @@ async function construir() {
     s.addImage({ data: iconoChk, x, y: y + 0.1, w: 0.4, h: 0.4, altText: "Sí", objectName: "Marca " + (n + 1) });
     s.addText(t, { x: x + 0.55, y, w: mw - 0.55, h: 0.6, fontSize: 15, color: C.text1, valign: "middle", margin: 0, isTextBox: true, objectName: "Modalidad " + (n + 1) });
   });
-  s.addText("Condiciones y precios: a consultar.", { x: MX, y: 6.5, w: CW, h: 0.4, fontSize: 16, bold: true, italic: true, color: C.accent3, margin: 0, isTextBox: true, objectName: "Condiciones" });
-  s.addNotes("La implantación se hace en cinco pasos: carga de datos, alta de usuarios, ensayo general con simulación y formación, jornada electoral con soporte y cierre con conservación de datos y actas. Las modalidades se concretan con cada cliente: licencia por proceso electoral, puesta en marcha y soporte. Condiciones y precios, a consultar.");
+  s.addText("Condiciones: a consultar.", { x: MX, y: 6.5, w: CW, h: 0.4, fontSize: 16, bold: true, italic: true, color: C.accent3, margin: 0, isTextBox: true, objectName: "Condiciones" });
+  s.addNotes("La implantación se hace en cinco pasos: carga de datos, alta de usuarios, ensayo general con simulación y formación, jornada electoral con soporte y cierre con conservación de datos y actas. Las modalidades se concretan con cada cliente: licencia por proceso electoral, puesta en marcha y soporte. Condiciones, a consultar.");
 
   // 15. Cierre
   s = pres.addSlide({ masterName: "CIERRE", sectionTitle: "Cierre" });

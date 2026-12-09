@@ -12,6 +12,7 @@ Reconstruido con `git log`. Todos los merges reales son "Merge pull request" (no
 | #7 | claude/project-thread-kcbqr7 | Paralelización de la ingesta (concurrencia 6), panel fuera del camino caliente y capturas del dashboard. |
 | #8 | claude/project-thread-kcbqr7 | Edición de datos por coordinación con bloqueo para el interventor; móvil en solo lectura y 409; dashboard para editar. |
 | #9 | claude/project-thread-kcbqr7 | Apoderados, gestión de usuarios (server, móvil y pestaña del dashboard), cambio de clave obligatorio y una mesa por interventor. |
+| #20 | claude/project-thread-09p4zs | Coordinadores por zona (Juntas Electorales de Zona), constitución de mesa, incidencias, participación frente a 2023, semáforo de cobertura, documentos para coordinación; capturas y dossier con posicionamiento. |
 | #10 | claude/project-thread-kcbqr7 | Edificio (local) y localidad en usuarios; APK con varias URLs (túnel Cloudflare y red local); `CORS_ORIGENES_EXTRA`. |
 
 Merges en git (orden cronológico inverso): #10 321387e, #9 055cb06, #8 eaceff3, #7 01ac34e, #6 1a19bca, #3 afc691b, #4 85a7c42, #2 17aa197, #1 23cf7e8.
@@ -26,3 +27,7 @@ Merges en git (orden cronológico inverso): #10 321387e, #9 055cb06, #8 eaceff3,
 - Un interventor, como mucho una mesa.
 - Acceso por red local más túnel Cloudflare.
 - Nota: Ramon dijo "provinciales"; se interpretó como autonómicas (Asturias es uniprovincial).
+
+## Decisiones de Ramon (2026-12-09)
+- Se añaden coordinadores por zona (antes no había roles intermedios), con zonas por Juntas Electorales de Zona y editables.
+- Coordinación (central y de zona) ve los documentos que suben interventores y apoderados.
