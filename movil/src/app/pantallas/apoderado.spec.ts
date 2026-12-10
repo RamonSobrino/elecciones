@@ -8,6 +8,7 @@ import { ALMACEN_ENVIOS } from '../envios/almacen-envios';
 import { AlmacenMemoria } from '../envios/almacen-memoria';
 import { CANAL_ENVIO } from '../envios/canal-envio';
 import { ColaEnvios } from '../envios/cola-envios';
+import { ColaOperaciones } from '../jornada/cola-operaciones';
 import { requiereCambio, requiereSesion, soloApoderado, soloInterventor } from '../app.routes';
 import { ApiServidor } from '../nucleo/api-servidor';
 import { Sesion } from '../nucleo/sesion';
@@ -34,7 +35,11 @@ const datos: MisMesas = {
   ],
 };
 
-function preparar(params: Record<string, string> = {}, cola: unknown = { envios: () => [], pendientes: () => [] }) {
+function preparar(
+  params: Record<string, string> = {},
+  cola: unknown = { envios: () => [], pendientes: () => [] },
+  operaciones?: unknown,
+) {
   localStorage.clear();
   TestBed.configureTestingModule({
     providers: [
@@ -44,6 +49,7 @@ function preparar(params: Record<string, string> = {}, cola: unknown = { envios:
       { provide: ALMACEN_ENVIOS, useValue: new AlmacenMemoria() },
       { provide: CANAL_ENVIO, useValue: {} },
       { provide: ColaEnvios, useValue: cola },
+      ...(operaciones ? [{ provide: ColaOperaciones, useValue: operaciones }] : []),
       { provide: ActivatedRoute, useValue: { snapshot: { data: {}, paramMap: { get: (k: string) => params[k] ?? null } } } },
     ],
   });
@@ -217,6 +223,20 @@ describe('Inicio del apoderado', () => {
     expect(tarjetas.map((t) => t.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['Oviedo2 mesas', 'Gijón1 mesa']);
     expect(tarjetas[0].getAttribute('href')).toBe('/concejos/33044');
     expect(el.textContent).toContain('Apoderado');
+  });
+
+  it('no deja salir con una operación pendiente (constitución o incidencia)', () => {
+    preparar({}, undefined, { pendientes: () => [{ id: 'op-1' }] });
+    const sesion = TestBed.inject(Sesion);
+    sesion.iniciar('t', 'Luis', 'APODERADO');
+    const f = TestBed.createComponent(Concejos);
+    f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    const boton = Array.from(el.querySelectorAll('button')).find((b) => b.textContent!.includes('Salir'))!;
+    boton.click();
+    f.detectChanges();
+    expect(sesion.activa()).toBe(true);
+    expect(el.querySelector('[role="alert"]')!.textContent).toContain('Tienes 1 envío(s) pendientes');
   });
 
   it('el buscador filtra por código, local y localidad, sin acentos, y cada mesa enlaza a su pantalla', () => {
