@@ -47,6 +47,9 @@ La mesa guarda el nombre del concejo en texto; el permiso del apoderado une por 
   vale para `POST /auth/cambiar-password`; el resto de llamadas responden 403
   `{"errores":["Debes cambiar la contraseña"]}`. Tras cambiarla hay que **volver a hacer login** (el token antiguo
   sigue siendo restringido).
+  El panel de coordinación también lo gestiona: si el login trae `debeCambiarPassword`, muestra el paso «Cambiar tu
+  contraseña» (con el token restringido) y, tras el 204, vuelve a entrar con la clave nueva; un 403 con ese mensaje
+  en una sesión ya guardada la cierra.
 
 ## API
 

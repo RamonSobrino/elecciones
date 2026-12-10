@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { mismoConcejo } from '../dominio/estado-mesa';
 import { ColaEnvios } from '../envios/cola-envios';
+import { ColaOperaciones } from '../jornada/cola-operaciones';
 import { ApiServidor } from '../nucleo/api-servidor';
 import { Sesion } from '../nucleo/sesion';
 
@@ -37,6 +38,7 @@ import { Sesion } from '../nucleo/sesion';
 export class Concejos {
   private readonly api = inject(ApiServidor);
   private readonly cola = inject(ColaEnvios);
+  private readonly operaciones = inject(ColaOperaciones);
   private readonly router = inject(Router);
   protected readonly sesion = inject(Sesion);
 
@@ -68,9 +70,9 @@ export class Concejos {
   }
 
   protected salir(): void {
-    const n = this.cola.pendientes().length;
+    const n = this.cola.pendientes().length + this.operaciones.pendientes().length;
     if (n > 0) {
-      this.avisoSalir.set(`Tienes ${n} envío(s) pendientes. No salgas hasta que se envíen.`);
+      this.avisoSalir.set(`Tienes ${n} envío(s) pendientes (datos, constitución o incidencias). No salgas hasta que se envíen.`);
       return;
     }
     this.sesion.cerrar();

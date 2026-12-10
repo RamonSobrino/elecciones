@@ -1,7 +1,9 @@
 # App móvil del interventor
 
 App Angular 22 (standalone, SCSS, sin SSR) empaquetada para Android con Capacitor 8. Los interventores
-entran, ven su mesa y envían participación (14:00 y 18:00) y escrutinio, incluso sin cobertura.
+entran, ven su mesa y envían participación (12, 14, 16 y 18 h) y los dos escrutinios (autonómico y municipal),
+incluso sin cobertura. También sirve al perfil **apoderado**, que en lugar de una mesa ve sus concejos y envía datos
+de cualquiera de sus mesas.
 
 Capacitor 9 exige Node 24; con Node 22 se usa Capacitor 8.6.3 (versiones exactas en `package.json`).
 
@@ -97,4 +99,6 @@ de `CANAL_ENVIO`. El `uuidCliente` sirve de clave de idempotencia en cualquier c
 - `src/app/dominio`: modelos y `ValidadorEnvio` (puro) con pruebas.
 - `src/app/envios`: `CanalEnvio`, `CanalHttp`, `AlmacenEnvios` (IndexedDB y memoria), `ColaEnvios` con pruebas, `DisparadoresCola`.
 - `src/app/nucleo`: sesión, llamadas de lectura al servidor, configuración.
-- `src/app/pantallas`: Entrar, Mi mesa, Participación, Escrutinio, Enviados.
+- `src/app/pantallas`: Entrar, Cambiar contraseña (obligatoria con clave temporal), Mi mesa, Mis concejos y Mesas del
+  concejo (apoderado), Participación 12/14/16/18, Escrutinio autonómico y municipal, Enviados.
+- `src/app/jornada`: tarjetas de Constitución de la mesa, Incidencias y Otros documentos, con su cola `ColaOperaciones`.
